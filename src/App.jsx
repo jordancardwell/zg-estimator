@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import {
   estimateVisit,
   listCatServices,
@@ -20,11 +20,27 @@ const EMPTY_PET = {
   addOnKeys: [],
 };
 
-export default function App() {
-  const [pets, setPets] = useState([{ ...EMPTY_PET, id: 1 }]);
-  const [nextId, setNextId] = useState(2);
-  const [waiveVisitFee, setWaiveVisitFee] = useState(false);
+export default function App({ initialEstimate }) {
+  const [pets, setPets] = useState(() => {
+    if (initialEstimate?.pets?.length) {
+      return initialEstimate.pets.map((p, i) => ({ ...EMPTY_PET, ...p, id: i + 1 }));
+    }
+    return [{ ...EMPTY_PET, id: 1 }];
+  });
+  const [nextId, setNextId] = useState(() =>
+    initialEstimate?.pets?.length ? initialEstimate.pets.length + 1 : 2,
+  );
+  const [waiveVisitFee, setWaiveVisitFee] = useState(
+    () => initialEstimate?.waiveVisitFee ?? false,
+  );
   const [historyOpen, setHistoryOpen] = useState(false);
+
+  // Clean URL params after hydrating from a shared link
+  useEffect(() => {
+    if (initialEstimate) {
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  }, []);
 
   function loadEstimate(entry) {
     if (!entry.pets || entry.pets.length === 0) return;
@@ -180,7 +196,7 @@ export default function App() {
       </main>
 
       {/* Sticky estimate summary at bottom */}
-      {estimate && <EstimateSummary estimate={estimate} />}
+      {estimate && <EstimateSummary estimate={estimate} pets={pets} waiveVisitFee={waiveVisitFee} />}
     </div>
   );
 }
