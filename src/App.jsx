@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import {
   estimateVisit,
   listCatServices,
@@ -9,7 +9,7 @@ import {
 } from './groomPricing.js';
 import PetCard from './PetCard.jsx';
 import EstimateSummary from './EstimateSummary.jsx';
-import HistoryPanel, { saveToHistory } from './HistoryPanel.jsx';
+import HistoryPanel, { upsertEstimate } from './HistoryPanel.jsx';
 
 const EMPTY_PET = {
   petName: '',
@@ -19,6 +19,41 @@ const EMPTY_PET = {
   weightLbs: '',
   addOnKeys: [],
 };
+
+// Build service-key → label lookup once
+const SERVICE_LABELS = Object.fromEntries([
+  ...listDogServices().map((s) => [s.key, s.label]),
+  ...listCatServices().map((s) => [s.key, s.label]),
+]);
+
+function isEstimateEmpty(pets) {
+  return !pets.some((p) => p.serviceKey);
+}
+
+function buildEntry(id, pets, waiveVisitFee, estimate, autoSaved) {
+  return {
+    id,
+    autoSaved,
+    pets: pets.map((p) => ({
+      petName: p.petName,
+      petType: p.petType,
+      serviceKey: p.serviceKey,
+      coatType: p.coatType,
+      weightLbs: p.weightLbs,
+      addOnKeys: p.addOnKeys,
+    })),
+    waiveVisitFee,
+    totalPrice: estimate?.totalPrice ?? 0,
+    totalDuration: estimate?.totalDuration ?? 0,
+    petSummaries: pets.map((p) => ({
+      petName: p.petName,
+      petType: p.petType,
+      serviceKey: p.serviceKey,
+      serviceLabel: SERVICE_LABELS[p.serviceKey] || p.serviceKey,
+      weightLbs: p.petType === 'dog' && p.weightLbs ? Number(p.weightLbs) : undefined,
+    })),
+  };
+}
 
 export default function App({ initialEstimate }) {
   const [pets, setPets] = useState(() => {
@@ -34,6 +69,10 @@ export default function App({ initialEstimate }) {
     () => initialEstimate?.waiveVisitFee ?? false,
   );
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [estimateId, setEstimateId] = useState(() => crypto.randomUUID());
+  const [saveStatus, setSaveStatus] = useState('idle');
+  const saveTimerRef = useRef(null);
+  const statusTimerRef = useRef(null);
 
   // Clean URL params after hydrating from a shared link
   useEffect(() => {
@@ -42,8 +81,69 @@ export default function App({ initialEstimate }) {
     }
   }, []);
 
+  const estimate = useMemo(() => {
+    const ready = pets.every(
+      (p) =>
+        p.serviceKey &&
+        (p.petType === 'cat' || (p.weightLbs !== '' && Number(p.weightLbs) > 0)),
+    );
+    if (!ready) return null;
+    try {
+      return estimateVisit(
+        pets.map((p) => ({
+          petName: p.petName || undefined,
+          petType: p.petType,
+          serviceKey: p.serviceKey,
+          coatType: p.coatType,
+          weightLbs: p.petType === 'dog' ? Number(p.weightLbs) : undefined,
+          addOnKeys: p.addOnKeys,
+        })),
+        { waiveVisitFee },
+      );
+    } catch {
+      return null;
+    }
+  }, [pets, waiveVisitFee]);
+
+  // Auto-save with debounce
+  useEffect(() => {
+    if (isEstimateEmpty(pets)) return;
+
+    clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => {
+      upsertEstimate(buildEntry(estimateId, pets, waiveVisitFee, estimate, true));
+      setSaveStatus('saved');
+      clearTimeout(statusTimerRef.current);
+      statusTimerRef.current = setTimeout(() => setSaveStatus('idle'), 1500);
+    }, 800);
+
+    return () => clearTimeout(saveTimerRef.current);
+  }, [pets, waiveVisitFee, estimateId, estimate]);
+
+  // Cleanup status timer on unmount
+  useEffect(() => () => clearTimeout(statusTimerRef.current), []);
+
+  function clearAndReset() {
+    clearTimeout(saveTimerRef.current);
+    if (!isEstimateEmpty(pets)) {
+      upsertEstimate(buildEntry(estimateId, pets, waiveVisitFee, estimate, false));
+    }
+    setEstimateId(crypto.randomUUID());
+    setPets([{ ...EMPTY_PET, id: nextId }]);
+    setNextId((n) => n + 1);
+    setWaiveVisitFee(false);
+    setSaveStatus('idle');
+  }
+
   function loadEstimate(entry) {
     if (!entry.pets || entry.pets.length === 0) return;
+    // Save current work before loading
+    clearTimeout(saveTimerRef.current);
+    if (!isEstimateEmpty(pets)) {
+      upsertEstimate(buildEntry(estimateId, pets, waiveVisitFee, estimate, true));
+    }
+    // Reuse the loaded entry's UUID
+    setEstimateId(entry.id);
     setPets(
       entry.pets.map((p, i) => ({
         ...EMPTY_PET,
@@ -53,30 +153,8 @@ export default function App({ initialEstimate }) {
     );
     setNextId((n) => n + entry.pets.length);
     setWaiveVisitFee(entry.waiveVisitFee ?? false);
-  }
-
-  function archiveAndReset() {
-    if (!estimate) return;
-    saveToHistory({
-      pets: pets.map((p) => ({
-        petName: p.petName,
-        petType: p.petType,
-        serviceKey: p.serviceKey,
-        coatType: p.coatType,
-        weightLbs: p.weightLbs,
-        addOnKeys: p.addOnKeys,
-      })),
-      waiveVisitFee,
-      totalPrice: estimate.totalPrice,
-      totalDuration: estimate.totalDuration,
-      petSummaries: pets.map((p) => ({
-        petName: p.petName,
-        petType: p.petType,
-      })),
-    });
-    setPets([{ ...EMPTY_PET, id: nextId }]);
-    setNextId((n) => n + 1);
-    setWaiveVisitFee(false);
+    // Clean URL if present
+    window.history.replaceState({}, '', window.location.pathname);
   }
 
   function addPet() {
@@ -104,29 +182,7 @@ export default function App({ initialEstimate }) {
     );
   }
 
-  const estimate = useMemo(() => {
-    const ready = pets.every(
-      (p) =>
-        p.serviceKey &&
-        (p.petType === 'cat' || (p.weightLbs !== '' && Number(p.weightLbs) > 0)),
-    );
-    if (!ready) return null;
-    try {
-      return estimateVisit(
-        pets.map((p) => ({
-          petName: p.petName || undefined,
-          petType: p.petType,
-          serviceKey: p.serviceKey,
-          coatType: p.coatType,
-          weightLbs: p.petType === 'dog' ? Number(p.weightLbs) : undefined,
-          addOnKeys: p.addOnKeys,
-        })),
-        { waiveVisitFee },
-      );
-    } catch {
-      return null;
-    }
-  }, [pets, waiveVisitFee]);
+  const empty = isEstimateEmpty(pets);
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -152,13 +208,27 @@ export default function App({ initialEstimate }) {
             </button>
             <h1 className="text-lg font-bold text-gray-900">Zoomin Groomin Lowcountry Estimator</h1>
           </div>
-          <button
-            onClick={archiveAndReset}
-            disabled={!estimate}
-            className="text-sm font-medium text-brand-600 disabled:text-gray-300 disabled:cursor-not-allowed hover:text-brand-800 transition-colors"
-          >
-            Archive
-          </button>
+          <div className="flex items-center gap-3">
+            {/* Saved indicator */}
+            <span
+              className={`flex items-center gap-1 text-xs text-green-600 transition-opacity duration-300 ${
+                saveStatus === 'saved' ? 'opacity-100' : 'opacity-0'
+              }`}
+            >
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+              </svg>
+              Saved
+            </span>
+            {/* Clear button */}
+            <button
+              onClick={clearAndReset}
+              disabled={empty}
+              className="text-sm font-medium text-gray-500 disabled:text-gray-300 disabled:cursor-not-allowed hover:text-gray-700 transition-colors"
+            >
+              Clear
+            </button>
+          </div>
         </div>
       </header>
 
