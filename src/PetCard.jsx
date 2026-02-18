@@ -80,7 +80,7 @@ export default function PetCard({ pet, index, canRemove, onUpdate, onRemove }) {
                 onClick={() => onUpdate({ petType: t })}
                 className={`flex-1 py-2 rounded-lg text-sm font-medium transition-colors ${
                   pet.petType === t
-                    ? 'bg-indigo-600 text-white'
+                    ? 'bg-brand-600 text-white'
                     : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
                 }`}
               >
@@ -102,7 +102,7 @@ export default function PetCard({ pet, index, canRemove, onUpdate, onRemove }) {
                 onClick={() => onUpdate({ coatType: c })}
                 className={`flex-1 py-2 rounded-lg text-sm font-medium capitalize transition-colors ${
                   pet.coatType === c
-                    ? 'bg-indigo-600 text-white'
+                    ? 'bg-brand-600 text-white'
                     : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
                 }`}
               >
@@ -126,7 +126,7 @@ export default function PetCard({ pet, index, canRemove, onUpdate, onRemove }) {
               placeholder="e.g. 45"
               value={pet.weightLbs}
               onChange={(e) => onUpdate({ weightLbs: e.target.value })}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none"
             />
             {pet.weightLbs && Number(pet.weightLbs) > 0 && (
               <p className="text-xs text-gray-400 mt-1">
@@ -149,7 +149,7 @@ export default function PetCard({ pet, index, canRemove, onUpdate, onRemove }) {
           <select
             value={pet.serviceKey}
             onChange={(e) => onUpdate({ serviceKey: e.target.value })}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none"
           >
             <option value="">Select a service…</option>
             {services.map((s) => (
@@ -170,7 +170,7 @@ export default function PetCard({ pet, index, canRemove, onUpdate, onRemove }) {
             <span className="text-xs font-medium text-gray-500 uppercase tracking-wide">
               Add-Ons
               {pet.addOnKeys.length > 0 && (
-                <span className="ml-1.5 inline-flex items-center justify-center w-4 h-4 rounded-full bg-indigo-600 text-white text-[10px] font-bold align-middle">
+                <span className="ml-1.5 inline-flex items-center justify-center w-4 h-4 rounded-full bg-brand-600 text-white text-[10px] font-bold align-middle">
                   {pet.addOnKeys.length}
                 </span>
               )}
@@ -194,7 +194,7 @@ export default function PetCard({ pet, index, canRemove, onUpdate, onRemove }) {
                           onClick={() => toggleAddOn(a.key)}
                           className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors ${
                             active
-                              ? 'bg-indigo-100 text-indigo-700 ring-1 ring-indigo-300'
+                              ? 'bg-brand-100 text-brand-700 ring-1 ring-brand-300'
                               : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
                           }`}
                         >

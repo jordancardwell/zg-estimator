@@ -96,12 +96,12 @@ export default function EstimateSummary({ estimate, pets, waiveVisitFee }) {
       {/* Bottom bar */}
       <div
         onClick={() => setExpanded((e) => !e)}
-        className="bg-indigo-600 cursor-pointer select-none"
+        className="bg-brand-600 cursor-pointer select-none"
       >
         <div className="max-w-lg mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div>
-              <p className="text-indigo-200 text-xs font-medium">
+              <p className="text-brand-200 text-xs font-medium">
                 {estimate.pets.length} pet{estimate.pets.length > 1 ? 's' : ''}{' '}
                 &middot; {formatDuration(estimate.totalDuration)}
               </p>
@@ -115,7 +115,7 @@ export default function EstimateSummary({ estimate, pets, waiveVisitFee }) {
                 e.stopPropagation();
                 setShareOpen(true);
               }}
-              className="p-2 rounded-lg bg-indigo-500 hover:bg-indigo-400 transition-colors"
+              className="p-2 rounded-lg bg-brand-500 hover:bg-brand-400 transition-colors"
               aria-label="Share estimate"
             >
               <svg className="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -124,7 +124,7 @@ export default function EstimateSummary({ estimate, pets, waiveVisitFee }) {
             </button>
           </div>
           <div className="text-right">
-            <p className="text-indigo-200 text-xs">Before fee: ${estimate.subtotal.toFixed(2)}</p>
+            <p className="text-brand-200 text-xs">Before fee: ${estimate.subtotal.toFixed(2)}</p>
             <p className="text-white text-2xl font-bold">
               ${estimate.totalPrice.toFixed(2)}
             </p>

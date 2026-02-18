@@ -38,10 +38,10 @@ export default function ClientView({ pets, waiveVisitFee }) {
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Branded header */}
-      <header className="bg-indigo-600">
+      <header className="bg-brand-600">
         <div className="max-w-lg mx-auto px-4 py-5 text-center">
-          <h1 className="text-white text-lg font-bold">ZG Mobile Grooming</h1>
-          <p className="text-indigo-200 text-sm mt-0.5">Your Grooming Estimate</p>
+          <h1 className="text-white text-lg font-bold">Zoomin Groomin Lowcountry</h1>
+          <p className="text-brand-200 text-sm mt-0.5">Your Grooming Estimate</p>
         </div>
       </header>
 

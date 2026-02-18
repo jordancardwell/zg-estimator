@@ -150,12 +150,12 @@ export default function App({ initialEstimate }) {
                 <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
               </svg>
             </button>
-            <h1 className="text-lg font-bold text-gray-900">ZG Groom Estimator</h1>
+            <h1 className="text-lg font-bold text-gray-900">Zoomin Groomin Lowcountry Estimator</h1>
           </div>
           <button
             onClick={archiveAndReset}
             disabled={!estimate}
-            className="text-sm font-medium text-indigo-600 disabled:text-gray-300 disabled:cursor-not-allowed hover:text-indigo-800 transition-colors"
+            className="text-sm font-medium text-brand-600 disabled:text-gray-300 disabled:cursor-not-allowed hover:text-brand-800 transition-colors"
           >
             Archive
           </button>
@@ -178,7 +178,7 @@ export default function App({ initialEstimate }) {
         {/* Add pet button */}
         <button
           onClick={addPet}
-          className="w-full py-3 border-2 border-dashed border-gray-300 rounded-xl text-gray-500 font-medium hover:border-indigo-400 hover:text-indigo-600 transition-colors"
+          className="w-full py-3 border-2 border-dashed border-gray-300 rounded-xl text-gray-500 font-medium hover:border-brand-400 hover:text-brand-600 transition-colors"
         >
           + Add Another Pet
         </button>
@@ -189,7 +189,7 @@ export default function App({ initialEstimate }) {
             type="checkbox"
             checked={waiveVisitFee}
             onChange={(e) => setWaiveVisitFee(e.target.checked)}
-            className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+            className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
           />
           Waive visit fee
         </label>
