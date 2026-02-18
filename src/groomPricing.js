@@ -277,6 +277,7 @@ function estimateGroom({ petType, serviceKey, coatType, weightLbs, addOnKeys = [
     servicePrice,
     serviceDuration,
     weightClass,
+    weightLbs: weightLbs ?? null,
     coatType: coatType || "any",
     addOns: resolvedAddOns,
     addOnsTotal,

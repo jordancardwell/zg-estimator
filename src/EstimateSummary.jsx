@@ -46,7 +46,7 @@ export default function EstimateSummary({ estimate }) {
                     {pet.weightClass && (
                       <span className="text-gray-400">
                         {' '}
-                        ({pet.weightClass}, {pet.coatType})
+                        ({pet.weightLbs}lb, {pet.weightClass}, {pet.coatType})
                       </span>
                     )}
                     {!pet.weightClass && (
