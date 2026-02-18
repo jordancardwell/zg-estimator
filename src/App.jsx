@@ -1,0 +1,123 @@
+import { useState, useMemo } from 'react';
+import {
+  estimateVisit,
+  listCatServices,
+  listDogServices,
+  listAddOns,
+  listWeightClasses,
+  VISIT_FEE,
+} from './groomPricing.js';
+import PetCard from './PetCard.jsx';
+import EstimateSummary from './EstimateSummary.jsx';
+
+const EMPTY_PET = {
+  petName: '',
+  petType: 'dog',
+  serviceKey: '',
+  coatType: 'short',
+  weightLbs: '',
+  addOnKeys: [],
+};
+
+export default function App() {
+  const [pets, setPets] = useState([{ ...EMPTY_PET, id: 1 }]);
+  const [nextId, setNextId] = useState(2);
+  const [waiveVisitFee, setWaiveVisitFee] = useState(false);
+
+  function addPet() {
+    setPets((prev) => [...prev, { ...EMPTY_PET, id: nextId }]);
+    setNextId((n) => n + 1);
+  }
+
+  function removePet(id) {
+    setPets((prev) => prev.filter((p) => p.id !== id));
+  }
+
+  function updatePet(id, changes) {
+    setPets((prev) =>
+      prev.map((p) => {
+        if (p.id !== id) return p;
+        const updated = { ...p, ...changes };
+        // Reset service + add-ons when pet type changes
+        if (changes.petType && changes.petType !== p.petType) {
+          updated.serviceKey = '';
+          updated.addOnKeys = [];
+          updated.weightLbs = '';
+        }
+        return updated;
+      }),
+    );
+  }
+
+  const estimate = useMemo(() => {
+    const ready = pets.every(
+      (p) =>
+        p.serviceKey &&
+        (p.petType === 'cat' || (p.weightLbs !== '' && Number(p.weightLbs) > 0)),
+    );
+    if (!ready) return null;
+    try {
+      return estimateVisit(
+        pets.map((p) => ({
+          petName: p.petName || undefined,
+          petType: p.petType,
+          serviceKey: p.serviceKey,
+          coatType: p.coatType,
+          weightLbs: p.petType === 'dog' ? Number(p.weightLbs) : undefined,
+          addOnKeys: p.addOnKeys,
+        })),
+        { waiveVisitFee },
+      );
+    } catch {
+      return null;
+    }
+  }, [pets, waiveVisitFee]);
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      {/* Header */}
+      <header className="sticky top-0 z-20 bg-white border-b border-gray-200 shadow-sm">
+        <div className="max-w-lg mx-auto px-4 py-3 flex items-center justify-between">
+          <h1 className="text-lg font-bold text-gray-900">ZG Groom Estimator</h1>
+          <span className="text-xs text-gray-400">Mobile Grooming</span>
+        </div>
+      </header>
+
+      <main className="max-w-lg mx-auto px-4 py-4 pb-40">
+        {/* Pet cards */}
+        {pets.map((pet, i) => (
+          <PetCard
+            key={pet.id}
+            pet={pet}
+            index={i}
+            canRemove={pets.length > 1}
+            onUpdate={(changes) => updatePet(pet.id, changes)}
+            onRemove={() => removePet(pet.id)}
+          />
+        ))}
+
+        {/* Add pet button */}
+        <button
+          onClick={addPet}
+          className="w-full py-3 border-2 border-dashed border-gray-300 rounded-xl text-gray-500 font-medium hover:border-indigo-400 hover:text-indigo-600 transition-colors"
+        >
+          + Add Another Pet
+        </button>
+
+        {/* Waive visit fee toggle */}
+        <label className="flex items-center gap-2 mt-4 text-sm text-gray-600 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={waiveVisitFee}
+            onChange={(e) => setWaiveVisitFee(e.target.checked)}
+            className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+          />
+          Waive visit fee
+        </label>
+      </main>
+
+      {/* Sticky estimate summary at bottom */}
+      {estimate && <EstimateSummary estimate={estimate} />}
+    </div>
+  );
+}
