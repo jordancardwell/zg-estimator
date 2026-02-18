@@ -9,7 +9,7 @@ import {
 } from './groomPricing.js';
 import PetCard from './PetCard.jsx';
 import EstimateSummary from './EstimateSummary.jsx';
-import HistoryPanel from './HistoryPanel.jsx';
+import HistoryPanel, { saveToHistory } from './HistoryPanel.jsx';
 
 const EMPTY_PET = {
   petName: '',
@@ -37,6 +37,30 @@ export default function App() {
     );
     setNextId((n) => n + entry.pets.length);
     setWaiveVisitFee(entry.waiveVisitFee ?? false);
+  }
+
+  function archiveAndReset() {
+    if (!estimate) return;
+    saveToHistory({
+      pets: pets.map((p) => ({
+        petName: p.petName,
+        petType: p.petType,
+        serviceKey: p.serviceKey,
+        coatType: p.coatType,
+        weightLbs: p.weightLbs,
+        addOnKeys: p.addOnKeys,
+      })),
+      waiveVisitFee,
+      totalPrice: estimate.totalPrice,
+      totalDuration: estimate.totalDuration,
+      petSummaries: pets.map((p) => ({
+        petName: p.petName,
+        petType: p.petType,
+      })),
+    });
+    setPets([{ ...EMPTY_PET, id: nextId }]);
+    setNextId((n) => n + 1);
+    setWaiveVisitFee(false);
   }
 
   function addPet() {
@@ -112,7 +136,13 @@ export default function App() {
             </button>
             <h1 className="text-lg font-bold text-gray-900">ZG Groom Estimator</h1>
           </div>
-          <span className="text-xs text-gray-400">Mobile Grooming</span>
+          <button
+            onClick={archiveAndReset}
+            disabled={!estimate}
+            className="text-sm font-medium text-indigo-600 disabled:text-gray-300 disabled:cursor-not-allowed hover:text-indigo-800 transition-colors"
+          >
+            Archive
+          </button>
         </div>
       </header>
 
