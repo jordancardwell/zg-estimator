@@ -9,6 +9,7 @@ import {
 } from './groomPricing.js';
 import PetCard from './PetCard.jsx';
 import EstimateSummary from './EstimateSummary.jsx';
+import HistoryPanel from './HistoryPanel.jsx';
 
 const EMPTY_PET = {
   petName: '',
@@ -23,6 +24,20 @@ export default function App() {
   const [pets, setPets] = useState([{ ...EMPTY_PET, id: 1 }]);
   const [nextId, setNextId] = useState(2);
   const [waiveVisitFee, setWaiveVisitFee] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+
+  function loadEstimate(entry) {
+    if (!entry.pets || entry.pets.length === 0) return;
+    setPets(
+      entry.pets.map((p, i) => ({
+        ...EMPTY_PET,
+        ...p,
+        id: nextId + i,
+      })),
+    );
+    setNextId((n) => n + entry.pets.length);
+    setWaiveVisitFee(entry.waiveVisitFee ?? false);
+  }
 
   function addPet() {
     setPets((prev) => [...prev, { ...EMPTY_PET, id: nextId }]);
@@ -75,10 +90,28 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-gray-50">
+      {/* History panel */}
+      <HistoryPanel
+        open={historyOpen}
+        onClose={() => setHistoryOpen(false)}
+        onLoad={loadEstimate}
+      />
+
       {/* Header */}
       <header className="sticky top-0 z-20 bg-white border-b border-gray-200 shadow-sm">
         <div className="max-w-lg mx-auto px-4 py-3 flex items-center justify-between">
-          <h1 className="text-lg font-bold text-gray-900">ZG Groom Estimator</h1>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setHistoryOpen(true)}
+              className="text-gray-500 hover:text-gray-700"
+              aria-label="Open saved estimates"
+            >
+              <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+              </svg>
+            </button>
+            <h1 className="text-lg font-bold text-gray-900">ZG Groom Estimator</h1>
+          </div>
           <span className="text-xs text-gray-400">Mobile Grooming</span>
         </div>
       </header>
