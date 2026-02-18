@@ -27,6 +27,25 @@ export default function ClientView({ pets, waiveVisitFee }) {
     }
   }, [pets, waiveVisitFee]);
 
+  const groupedPets = useMemo(() => {
+    if (!estimate) return [];
+    const dogs = estimate.pets.filter((p) => p.weightClass != null);
+    const cats = estimate.pets.filter((p) => p.weightClass == null);
+    let dogNum = 0;
+    let catNum = 0;
+    return [...dogs, ...cats].map((pet) => {
+      const isDog = pet.weightClass != null;
+      const num = isDog ? ++dogNum : ++catNum;
+      const typeLabel = isDog ? 'Dog' : 'Cat';
+      const fallback = `${typeLabel} ${num}`;
+      return {
+        ...pet,
+        isDog,
+        displayName: pet.petName && pet.petName !== `Pet ${pet.petIndex + 1}` ? pet.petName : fallback,
+      };
+    });
+  }, [estimate]);
+
   if (!estimate) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
@@ -46,16 +65,16 @@ export default function ClientView({ pets, waiveVisitFee }) {
       </header>
 
       <main className="max-w-lg mx-auto px-4 py-4 space-y-4">
-        {/* Per-pet cards */}
-        {estimate.pets.map((pet) => (
+        {/* Per-pet cards — grouped by type */}
+        {groupedPets.map((pet) => (
           <div
             key={pet.petIndex}
             className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden"
           >
             {/* Pet header */}
             <div className="bg-gray-50 px-4 py-3 border-b border-gray-100 flex items-center gap-2">
-              <span className="text-lg">{pet.weightClass != null ? '🐕' : '🐈'}</span>
-              <h2 className="font-semibold text-gray-900 text-sm">{pet.petName}</h2>
+              <span className="text-lg">{pet.isDog ? '🐶' : '🐱'}</span>
+              <h2 className="font-semibold text-gray-900 text-sm">{pet.displayName}</h2>
             </div>
 
             <div className="px-4 py-3 space-y-2">
@@ -74,6 +93,11 @@ export default function ClientView({ pets, waiveVisitFee }) {
                 </div>
                 <span className="font-medium text-gray-900">${pet.servicePrice.toFixed(2)}</span>
               </div>
+
+              {/* Included with groom */}
+              <p className="text-xs text-brand-600 italic">
+                Includes teeth cleaning, nail trimming &amp; ear cleaning
+              </p>
 
               {/* Add-ons */}
               {pet.addOns.map((a, j) => (
