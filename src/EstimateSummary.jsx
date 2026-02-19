@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import ShareModal from './ShareModal.jsx';
 
-import { getWeightClassesInRange } from './groomPricing.js';
+import { getWeightClassesInRange, WEIGHT_CLASSES } from './groomPricing.js';
 
 function formatDuration(mins) {
   if (mins < 60) return `${mins} min`;
@@ -38,7 +38,8 @@ function PricingTable({ pet, petsState }) {
   } else if (isDog) {
     // Single weight → derive a single weight-class row
     const row = pet.matrix.rows[0];
-    weightClassRows = [{ key: row.weightClass, label: row.weightClass }];
+    const wc = WEIGHT_CLASSES.find((w) => w.key === row.weightClass);
+    weightClassRows = [{ key: row.weightClass, label: wc?.label || row.weightClass, minLbs: wc?.minLbs, maxLbs: wc?.maxLbs }];
   }
   // For cats, no weight rows
 
@@ -71,7 +72,12 @@ function PricingTable({ pet, petsState }) {
           {hasWeightRows ? (
             weightClassRows.map((wc) => (
               <tr key={wc.key} className="border-t border-gray-50">
-                <td className="pr-2 py-0.5 text-gray-500">{wc.label}</td>
+                <td className="pr-2 py-0.5 text-gray-500">
+                  {wc.label}
+                  {wc.minLbs != null && (
+                    <span className="text-gray-400 ml-1">({wc.minLbs}–{wc.maxLbs} lbs)</span>
+                  )}
+                </td>
                 {coatTypes.map((c) => (
                   <td key={c} className="text-right py-0.5 text-gray-700">
                     ${lookup[`${wc.key}_${c}`]?.toFixed(0) ?? '—'}
@@ -205,6 +211,18 @@ export default function EstimateSummary({ estimate, pets, waiveVisitFee }) {
                 ? formatDurationRange(estimate.totalDurationMin, estimate.totalDurationMax)
                 : formatDuration(estimate.totalDurationMin)}
             </div>
+            {estimate.isRange && (
+              <p className="text-xs text-gray-400 italic text-right pt-0.5">
+                Range depends on{' '}
+                {(() => {
+                  const hasWeight = pets.some((p) => (p.weightMode || 'exact') === 'range');
+                  const hasCoat = pets.some((p) => p.coatType === 'both');
+                  if (hasWeight && hasCoat) return 'weight and coat type';
+                  if (hasWeight) return 'weight';
+                  return 'coat type';
+                })()}
+              </p>
+            )}
           </div>
         </div>
       )}
