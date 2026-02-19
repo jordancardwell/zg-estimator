@@ -96,7 +96,7 @@ export default function PetCard({ pet, index, canRemove, onUpdate, onRemove }) {
             Coat Type
           </label>
           <div className="flex gap-2">
-            {['short', 'long'].map((c) => (
+            {['short', 'long', 'both'].map((c) => (
               <button
                 key={c}
                 onClick={() => onUpdate({ coatType: c })}
@@ -106,7 +106,7 @@ export default function PetCard({ pet, index, canRemove, onUpdate, onRemove }) {
                     : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
                 }`}
               >
-                {c} Hair
+                {c === 'both' ? 'Both' : `${c} Hair`}
               </button>
             ))}
           </div>
@@ -118,25 +118,88 @@ export default function PetCard({ pet, index, canRemove, onUpdate, onRemove }) {
             <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">
               Weight (lbs)
             </label>
-            <input
-              type="number"
-              inputMode="numeric"
-              min="1"
-              max="1000"
-              placeholder="e.g. 45"
-              value={pet.weightLbs}
-              onChange={(e) => onUpdate({ weightLbs: e.target.value })}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none"
-            />
-            {pet.weightLbs && Number(pet.weightLbs) > 0 && (
-              <p className="text-xs text-gray-400 mt-1">
-                Size class:{' '}
-                {weightClasses.find(
-                  (w) =>
-                    Number(pet.weightLbs) >= w.minLbs &&
-                    Number(pet.weightLbs) <= w.maxLbs,
-                )?.label || '—'}
-              </p>
+            {/* Weight mode toggle */}
+            <div className="flex gap-2 mb-2">
+              {['exact', 'range'].map((m) => (
+                <button
+                  key={m}
+                  onClick={() => onUpdate({ weightMode: m })}
+                  className={`flex-1 py-1.5 rounded-lg text-xs font-medium capitalize transition-colors ${
+                    (pet.weightMode || 'exact') === m
+                      ? 'bg-brand-600 text-white'
+                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                  }`}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+            {(pet.weightMode || 'exact') === 'exact' ? (
+              <>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min="1"
+                  max="1000"
+                  placeholder="e.g. 45"
+                  value={pet.weightLbs}
+                  onChange={(e) => onUpdate({ weightLbs: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none"
+                />
+                {pet.weightLbs && Number(pet.weightLbs) > 0 && (
+                  <p className="text-xs text-gray-400 mt-1">
+                    Size class:{' '}
+                    {weightClasses.find(
+                      (w) =>
+                        Number(pet.weightLbs) >= w.minLbs &&
+                        Number(pet.weightLbs) <= w.maxLbs,
+                    )?.label || '—'}
+                  </p>
+                )}
+              </>
+            ) : (
+              <>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min="1"
+                    max="1000"
+                    placeholder="Min"
+                    value={pet.weightMin || ''}
+                    onChange={(e) => onUpdate({ weightMin: e.target.value })}
+                    className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none"
+                  />
+                  <span className="text-gray-400 text-sm">–</span>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min="1"
+                    max="1000"
+                    placeholder="Max"
+                    value={pet.weightMax || ''}
+                    onChange={(e) => onUpdate({ weightMax: e.target.value })}
+                    className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none"
+                  />
+                </div>
+                {pet.weightMin && pet.weightMax && Number(pet.weightMin) > 0 && Number(pet.weightMax) > 0 && (
+                  <p className="text-xs text-gray-400 mt-1">
+                    Size class:{' '}
+                    {(() => {
+                      const minClass = weightClasses.find(
+                        (w) => Number(pet.weightMin) >= w.minLbs && Number(pet.weightMin) <= w.maxLbs,
+                      );
+                      const maxClass = weightClasses.find(
+                        (w) => Number(pet.weightMax) >= w.minLbs && Number(pet.weightMax) <= w.maxLbs,
+                      );
+                      if (!minClass || !maxClass) return '—';
+                      return minClass.key === maxClass.key
+                        ? minClass.label
+                        : `${minClass.label} – ${maxClass.label}`;
+                    })()}
+                  </p>
+                )}
+              </>
             )}
           </div>
         )}

@@ -44,9 +44,13 @@ export function encodeEstimate(pets, waiveVisitFee) {
       const entry = {
         t: isDog ? 'd' : 'c',
         s: serviceMap.get(pet.serviceKey) ?? 0,
-        c: pet.coatType === 'long' ? 'l' : 's',
+        c: pet.coatType === 'both' ? 'b' : pet.coatType === 'long' ? 'l' : 's',
       };
-      if (isDog && pet.weightLbs !== '' && pet.weightLbs != null) {
+      if (pet.weightMode === 'range') {
+        entry.m = 'r';
+        if (pet.weightMin !== '' && pet.weightMin != null) entry.wn = Number(pet.weightMin);
+        if (pet.weightMax !== '' && pet.weightMax != null) entry.wx = Number(pet.weightMax);
+      } else if (isDog && pet.weightLbs !== '' && pet.weightLbs != null) {
         entry.w = Number(pet.weightLbs);
       }
       if (pet.addOnKeys && pet.addOnKeys.length > 0) {
@@ -75,12 +79,16 @@ export function decodeEstimate(encoded) {
     const pets = data.p.map((entry) => {
       const isDog = entry.t === 'd';
       const serviceKeys = isDog ? DOG_SERVICE_IDX_TO_KEY : CAT_SERVICE_IDX_TO_KEY;
+      const isRange = entry.m === 'r';
       return {
         petName: entry.n || '',
         petType: isDog ? 'dog' : 'cat',
         serviceKey: serviceKeys[entry.s] || '',
-        coatType: entry.c === 'l' ? 'long' : 'short',
-        weightLbs: isDog ? (entry.w != null ? String(entry.w) : '') : '',
+        coatType: entry.c === 'b' ? 'both' : entry.c === 'l' ? 'long' : 'short',
+        weightMode: isRange ? 'range' : 'exact',
+        weightLbs: isDog && !isRange ? (entry.w != null ? String(entry.w) : '') : '',
+        weightMin: isRange && entry.wn != null ? String(entry.wn) : '',
+        weightMax: isRange && entry.wx != null ? String(entry.wx) : '',
         addOnKeys: (entry.a || []).map((i) => ADDON_IDX_TO_KEY[i]).filter(Boolean),
       };
     });

@@ -181,6 +181,64 @@ const ADD_ONS = [
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
+/**
+ * Return all weight classes that overlap with [minLbs, maxLbs].
+ */
+function getWeightClassesInRange(minLbs, maxLbs) {
+  return WEIGHT_CLASSES.filter((w) => w.maxLbs >= minLbs && w.minLbs <= maxLbs)
+    .map((w) => ({ key: w.key, label: w.label, minLbs: w.minLbs, maxLbs: w.maxLbs }));
+}
+
+/**
+ * Produce a pricing matrix for variable-pricing quotes.
+ *
+ * @param {Object} opts
+ * @param {"dog"|"cat"} opts.petType
+ * @param {string}      opts.serviceKey
+ * @param {string[]}    opts.coatTypes  - ['short'], ['long'], or ['short','long']
+ * @param {number}      [opts.weightMin] - min weight (dogs)
+ * @param {number}      [opts.weightMax] - max weight (dogs)
+ * @param {string[]}    [opts.addOnKeys]
+ *
+ * @returns {{ rows: Object[], minPrice: number, maxPrice: number,
+ *             minDuration: number, maxDuration: number }}
+ */
+function estimateGroomMatrix({ petType, serviceKey, coatTypes, weightMin, weightMax, addOnKeys = [] }) {
+  const rows = [];
+
+  if (petType === 'dog') {
+    const wcs = getWeightClassesInRange(weightMin, weightMax);
+    for (const wc of wcs) {
+      for (const coat of coatTypes) {
+        rows.push(
+          estimateGroom({
+            petType,
+            serviceKey,
+            coatType: coat,
+            weightLbs: Math.max(wc.minLbs, 1),
+            addOnKeys,
+          }),
+        );
+      }
+    }
+  } else {
+    // Cats: no weight dimension
+    for (const coat of coatTypes) {
+      rows.push(
+        estimateGroom({ petType, serviceKey, coatType: coat, addOnKeys }),
+      );
+    }
+  }
+
+  return {
+    rows,
+    minPrice: Math.min(...rows.map((r) => r.totalPrice)),
+    maxPrice: Math.max(...rows.map((r) => r.totalPrice)),
+    minDuration: Math.min(...rows.map((r) => r.totalDuration)),
+    maxDuration: Math.max(...rows.map((r) => r.totalDuration)),
+  };
+}
+
 function getWeightClass(weightLbs) {
   const cls = WEIGHT_CLASSES.find(
     (w) => weightLbs >= w.minLbs && weightLbs <= w.maxLbs
@@ -367,7 +425,9 @@ function listWeightClasses() {
 
 export {
   estimateGroom,
+  estimateGroomMatrix,
   estimateVisit,
+  getWeightClassesInRange,
   listCatServices,
   listDogServices,
   listAddOns,

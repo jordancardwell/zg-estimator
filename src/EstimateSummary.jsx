@@ -1,11 +1,98 @@
 import { useState } from 'react';
 import ShareModal from './ShareModal.jsx';
 
+import { getWeightClassesInRange } from './groomPricing.js';
+
 function formatDuration(mins) {
   if (mins < 60) return `${mins} min`;
   const h = Math.floor(mins / 60);
   const m = mins % 60;
   return m ? `${h}h ${m}m` : `${h}h`;
+}
+
+function formatDurationRange(minMins, maxMins) {
+  if (minMins === maxMins) return formatDuration(minMins);
+  return `${formatDuration(minMins)} – ${formatDuration(maxMins)}`;
+}
+
+function formatPriceRange(min, max) {
+  if (min === max) return `$${min.toFixed(2)}`;
+  return `$${Math.round(min)} – $${Math.round(max)}`;
+}
+
+function formatPrice(v) {
+  return `$${v.toFixed(2)}`;
+}
+
+function PricingTable({ pet, petsState }) {
+  const petState = petsState[pet.petIndex];
+  const isDog = petState?.petType === 'dog';
+  const mode = petState?.weightMode || 'exact';
+  const coatTypes = petState?.coatType === 'both' ? ['short', 'long'] : [petState?.coatType || 'short'];
+  const multiCoat = coatTypes.length > 1;
+
+  // Build weight classes for rows
+  let weightClassRows = [];
+  if (isDog && mode === 'range') {
+    weightClassRows = getWeightClassesInRange(Number(petState.weightMin), Number(petState.weightMax));
+  } else if (isDog) {
+    // Single weight → derive a single weight-class row
+    const row = pet.matrix.rows[0];
+    weightClassRows = [{ key: row.weightClass, label: row.weightClass }];
+  }
+  // For cats, no weight rows
+
+  const hasWeightRows = weightClassRows.length > 0;
+
+  // Build lookup: weightClass+coatType → servicePrice
+  const lookup = {};
+  for (const row of pet.matrix.rows) {
+    const k = `${row.weightClass || 'cat'}_${row.coatType}`;
+    lookup[k] = row.servicePrice;
+  }
+
+  return (
+    <div className="my-1">
+      <p className="text-xs text-gray-500 mb-1">{pet.service} — service pricing</p>
+      <table className="w-full text-xs border-collapse">
+        <thead>
+          <tr className="text-gray-400">
+            {hasWeightRows && <th className="text-left font-medium pr-2 pb-0.5">Size</th>}
+            {multiCoat ? (
+              coatTypes.map((c) => (
+                <th key={c} className="text-right font-medium pb-0.5 capitalize">{c}</th>
+              ))
+            ) : (
+              <th className="text-right font-medium pb-0.5">Price</th>
+            )}
+          </tr>
+        </thead>
+        <tbody>
+          {hasWeightRows ? (
+            weightClassRows.map((wc) => (
+              <tr key={wc.key} className="border-t border-gray-50">
+                <td className="pr-2 py-0.5 text-gray-500">{wc.label}</td>
+                {coatTypes.map((c) => (
+                  <td key={c} className="text-right py-0.5 text-gray-700">
+                    ${lookup[`${wc.key}_${c}`]?.toFixed(0) ?? '—'}
+                  </td>
+                ))}
+              </tr>
+            ))
+          ) : (
+            // Cat with both coats — single row
+            <tr className="border-t border-gray-50">
+              {coatTypes.map((c) => (
+                <td key={c} className="text-right py-0.5 text-gray-700">
+                  ${lookup[`cat_${c}`]?.toFixed(0) ?? '—'}
+                </td>
+              ))}
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 
 export default function EstimateSummary({ estimate, pets, waiveVisitFee }) {
@@ -38,35 +125,53 @@ export default function EstimateSummary({ estimate, pets, waiveVisitFee }) {
                   {pet.petName}
                 </span>
                 <span className="text-sm font-bold text-gray-900">
-                  ${pet.totalPrice.toFixed(2)}
+                  {formatPriceRange(pet.minPrice, pet.maxPrice)}
                 </span>
               </div>
-              <div className="text-xs text-gray-500 space-y-0.5 ml-2">
-                <div className="flex justify-between">
-                  <span>
-                    {pet.service}
-                    {pet.weightClass && (
-                      <span className="text-gray-400">
-                        {' '}
-                        ({pet.weightLbs}lb, {pet.weightClass}, {pet.coatType})
-                      </span>
-                    )}
-                    {!pet.weightClass && (
-                      <span className="text-gray-400"> ({pet.coatType})</span>
-                    )}
-                  </span>
-                  <span>${pet.servicePrice.toFixed(2)}</span>
-                </div>
-                {pet.addOns.map((a, j) => (
-                  <div key={j} className="flex justify-between">
-                    <span className="text-gray-400">+ {a.label}</span>
-                    <span>${a.price.toFixed(2)}</span>
+
+              {pet.isRange ? (
+                <div className="text-xs text-gray-500 space-y-1 ml-2">
+                  {/* Pricing table */}
+                  <PricingTable pet={pet} petsState={pets} />
+                  {/* Add-ons */}
+                  {pet.addOns.map((a, j) => (
+                    <div key={j} className="flex justify-between">
+                      <span className="text-gray-400">+ {a.label}</span>
+                      <span>${a.price.toFixed(2)}</span>
+                    </div>
+                  ))}
+                  <div className="text-gray-400">
+                    Est. time: {formatDurationRange(pet.minDuration, pet.maxDuration)}
                   </div>
-                ))}
-                <div className="text-gray-400">
-                  Est. time: {formatDuration(pet.totalDuration)}
                 </div>
-              </div>
+              ) : (
+                <div className="text-xs text-gray-500 space-y-0.5 ml-2">
+                  <div className="flex justify-between">
+                    <span>
+                      {pet.service}
+                      {pet.weightClass && (
+                        <span className="text-gray-400">
+                          {' '}
+                          ({pet.weightLbs}lb, {pet.weightClass}, {pet.coatType})
+                        </span>
+                      )}
+                      {!pet.weightClass && (
+                        <span className="text-gray-400"> ({pet.coatType})</span>
+                      )}
+                    </span>
+                    <span>${pet.servicePrice.toFixed(2)}</span>
+                  </div>
+                  {pet.addOns.map((a, j) => (
+                    <div key={j} className="flex justify-between">
+                      <span className="text-gray-400">+ {a.label}</span>
+                      <span>${a.price.toFixed(2)}</span>
+                    </div>
+                  ))}
+                  <div className="text-gray-400">
+                    Est. time: {formatDuration(pet.totalDuration)}
+                  </div>
+                </div>
+              )}
             </div>
           ))}
 
@@ -74,20 +179,31 @@ export default function EstimateSummary({ estimate, pets, waiveVisitFee }) {
           <div className="space-y-1.5 pt-1">
             <div className="flex justify-between text-sm text-gray-600">
               <span>Services + Add-Ons</span>
-              <span className="font-semibold">${estimate.subtotal.toFixed(2)}</span>
+              <span className="font-semibold">
+                {estimate.isRange
+                  ? formatPriceRange(estimate.subtotalMin, estimate.subtotalMax)
+                  : formatPrice(estimate.subtotalMin)}
+              </span>
             </div>
             {estimate.visitFee > 0 && (
               <div className="flex justify-between text-sm text-gray-600">
                 <span>{estimate.visitFeeLabel}</span>
-                <span className="font-semibold">+${estimate.visitFee.toFixed(2)}</span>
+                <span className="font-semibold">+{formatPrice(estimate.visitFee)}</span>
               </div>
             )}
             <div className="flex justify-between text-base font-bold text-gray-900 pt-1.5 border-t border-gray-200">
               <span>Total</span>
-              <span>${estimate.totalPrice.toFixed(2)}</span>
+              <span>
+                {estimate.isRange
+                  ? formatPriceRange(estimate.totalPriceMin, estimate.totalPriceMax)
+                  : formatPrice(estimate.totalPriceMin)}
+              </span>
             </div>
             <div className="text-xs text-gray-400 text-right">
-              Est. time: {formatDuration(estimate.totalDuration)}
+              Est. time:{' '}
+              {estimate.isRange
+                ? formatDurationRange(estimate.totalDurationMin, estimate.totalDurationMax)
+                : formatDuration(estimate.totalDurationMin)}
             </div>
           </div>
         </div>
@@ -103,7 +219,10 @@ export default function EstimateSummary({ estimate, pets, waiveVisitFee }) {
             <div>
               <p className="text-brand-200 text-xs font-medium">
                 {estimate.pets.length} pet{estimate.pets.length > 1 ? 's' : ''}{' '}
-                &middot; {formatDuration(estimate.totalDuration)}
+                &middot;{' '}
+                {estimate.isRange
+                  ? formatDurationRange(estimate.totalDurationMin, estimate.totalDurationMax)
+                  : formatDuration(estimate.totalDurationMin)}
               </p>
               <p className="text-white text-sm font-medium mt-0.5">
                 Tap for breakdown {expanded ? '↓' : '↑'}
@@ -124,9 +243,16 @@ export default function EstimateSummary({ estimate, pets, waiveVisitFee }) {
             </button>
           </div>
           <div className="text-right">
-            <p className="text-brand-200 text-xs">Before fee: ${estimate.subtotal.toFixed(2)}</p>
+            <p className="text-brand-200 text-xs">
+              Before fee:{' '}
+              {estimate.isRange
+                ? formatPriceRange(estimate.subtotalMin, estimate.subtotalMax)
+                : formatPrice(estimate.subtotalMin)}
+            </p>
             <p className="text-white text-2xl font-bold">
-              ${estimate.totalPrice.toFixed(2)}
+              {estimate.isRange
+                ? formatPriceRange(estimate.totalPriceMin, estimate.totalPriceMax)
+                : formatPrice(estimate.totalPriceMin)}
             </p>
           </div>
         </div>

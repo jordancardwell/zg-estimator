@@ -1,5 +1,7 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import {
+  estimateGroom,
+  estimateGroomMatrix,
   estimateVisit,
   listCatServices,
   listDogServices,
@@ -17,6 +19,9 @@ const EMPTY_PET = {
   serviceKey: '',
   coatType: 'short',
   weightLbs: '',
+  weightMode: 'exact',
+  weightMin: '',
+  weightMax: '',
   addOnKeys: [],
 };
 
@@ -40,6 +45,9 @@ function buildEntry(id, pets, waiveVisitFee, estimate, autoSaved) {
       serviceKey: p.serviceKey,
       coatType: p.coatType,
       weightLbs: p.weightLbs,
+      weightMode: p.weightMode || 'exact',
+      weightMin: p.weightMin || '',
+      weightMax: p.weightMax || '',
       addOnKeys: p.addOnKeys,
     })),
     waiveVisitFee,
@@ -51,6 +59,9 @@ function buildEntry(id, pets, waiveVisitFee, estimate, autoSaved) {
       serviceKey: p.serviceKey,
       serviceLabel: SERVICE_LABELS[p.serviceKey] || p.serviceKey,
       weightLbs: p.petType === 'dog' && p.weightLbs ? Number(p.weightLbs) : undefined,
+      weightMode: p.weightMode || 'exact',
+      weightMin: p.petType === 'dog' && p.weightMin ? Number(p.weightMin) : undefined,
+      weightMax: p.petType === 'dog' && p.weightMax ? Number(p.weightMax) : undefined,
     })),
   };
 }
@@ -82,24 +93,95 @@ export default function App({ initialEstimate }) {
   }, []);
 
   const estimate = useMemo(() => {
-    const ready = pets.every(
-      (p) =>
-        p.serviceKey &&
-        (p.petType === 'cat' || (p.weightLbs !== '' && Number(p.weightLbs) > 0)),
-    );
+    const ready = pets.every((p) => {
+      if (!p.serviceKey) return false;
+      if (p.petType === 'cat') return true;
+      const mode = p.weightMode || 'exact';
+      if (mode === 'range') {
+        const mn = Number(p.weightMin), mx = Number(p.weightMax);
+        return p.weightMin !== '' && p.weightMax !== '' && mn > 0 && mx > 0 && mn <= mx;
+      }
+      return p.weightLbs !== '' && Number(p.weightLbs) > 0;
+    });
     if (!ready) return null;
+
     try {
-      return estimateVisit(
-        pets.map((p) => ({
-          petName: p.petName || undefined,
+      const petEstimates = pets.map((p, i) => {
+        const mode = p.weightMode || 'exact';
+        const coatTypes = p.coatType === 'both' ? ['short', 'long'] : [p.coatType];
+        const needsMatrix =
+          (p.petType === 'dog' && mode === 'range') || p.coatType === 'both';
+
+        if (needsMatrix) {
+          const weightMin = p.petType === 'dog' && mode === 'range' ? Number(p.weightMin) : (p.petType === 'dog' ? Number(p.weightLbs) : undefined);
+          const weightMax = p.petType === 'dog' && mode === 'range' ? Number(p.weightMax) : (p.petType === 'dog' ? Number(p.weightLbs) : undefined);
+          const matrix = estimateGroomMatrix({
+            petType: p.petType,
+            serviceKey: p.serviceKey,
+            coatTypes,
+            weightMin,
+            weightMax,
+            addOnKeys: p.addOnKeys,
+          });
+          // Grab service label and addOn info from first row
+          const first = matrix.rows[0];
+          return {
+            isRange: true,
+            petIndex: i,
+            petName: p.petName || `Pet ${i + 1}`,
+            matrix,
+            service: first.service,
+            addOns: first.addOns,
+            addOnsTotal: first.addOnsTotal,
+            minPrice: matrix.minPrice,
+            maxPrice: matrix.maxPrice,
+            minDuration: matrix.minDuration,
+            maxDuration: matrix.maxDuration,
+          };
+        }
+
+        const est = estimateGroom({
           petType: p.petType,
           serviceKey: p.serviceKey,
           coatType: p.coatType,
           weightLbs: p.petType === 'dog' ? Number(p.weightLbs) : undefined,
           addOnKeys: p.addOnKeys,
-        })),
-        { waiveVisitFee },
-      );
+        });
+        return {
+          ...est,
+          isRange: false,
+          petIndex: i,
+          petName: p.petName || `Pet ${i + 1}`,
+          minPrice: est.totalPrice,
+          maxPrice: est.totalPrice,
+          minDuration: est.totalDuration,
+          maxDuration: est.totalDuration,
+        };
+      });
+
+      const visitFee = waiveVisitFee ? 0 : VISIT_FEE.price;
+      const subtotalMin = petEstimates.reduce((s, p) => s + p.minPrice, 0);
+      const subtotalMax = petEstimates.reduce((s, p) => s + p.maxPrice, 0);
+      const totalDurationMin = petEstimates.reduce((s, p) => s + p.minDuration, 0);
+      const totalDurationMax = petEstimates.reduce((s, p) => s + p.maxDuration, 0);
+      const isRange = petEstimates.some((p) => p.isRange);
+
+      return {
+        pets: petEstimates,
+        visitFee,
+        visitFeeLabel: VISIT_FEE.label,
+        subtotalMin,
+        subtotalMax,
+        totalPriceMin: subtotalMin + visitFee,
+        totalPriceMax: subtotalMax + visitFee,
+        totalDurationMin,
+        totalDurationMax,
+        isRange,
+        // Backward compat aliases
+        subtotal: subtotalMin,
+        totalPrice: subtotalMax,
+        totalDuration: totalDurationMax,
+      };
     } catch {
       return null;
     }
@@ -176,6 +258,9 @@ export default function App({ initialEstimate }) {
           updated.serviceKey = '';
           updated.addOnKeys = [];
           updated.weightLbs = '';
+          updated.weightMode = 'exact';
+          updated.weightMin = '';
+          updated.weightMax = '';
         }
         return updated;
       }),
