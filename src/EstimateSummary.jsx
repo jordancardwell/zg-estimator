@@ -281,6 +281,7 @@ export default function EstimateSummary({ estimate, pets, waiveVisitFee }) {
         <ShareModal
           pets={pets}
           waiveVisitFee={waiveVisitFee}
+          estimate={estimate}
           onClose={() => setShareOpen(false)}
         />
       )}
