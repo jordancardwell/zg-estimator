@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { buildShareUrl } from './shareUtils.js';
 import { getWeightClassesInRange, WEIGHT_CLASSES } from './groomPricing.js';
 
-// ─── Plain-text email builder ─────────────────────────────────────────────
+// ─── Helpers ──────────────────────────────────────────────────────────────
 
 function formatDuration(mins) {
   if (mins < 60) return `${mins} min`;
@@ -12,7 +12,7 @@ function formatDuration(mins) {
 }
 
 function fmtDurRange(min, max) {
-  return min === max ? formatDuration(min) : `${formatDuration(min)} – ${formatDuration(max)}`;
+  return min === max ? formatDuration(min) : `${formatDuration(min)} &ndash; ${formatDuration(max)}`;
 }
 
 function fmtPrice(v) {
@@ -20,152 +20,248 @@ function fmtPrice(v) {
 }
 
 function fmtPriceRange(min, max) {
-  return min === max ? fmtPrice(min) : `$${Math.round(min)} – $${Math.round(max)}`;
+  return min === max ? fmtPrice(min) : `$${Math.round(min)} &ndash; $${Math.round(max)}`;
 }
 
-function buildEmailBody(estimate, pets) {
-  const lines = [];
-  lines.push('Zoomin Groomin Lowcountry');
-  lines.push('Your Grooming Estimate');
-  lines.push('');
+// ─── Shared inline styles (email-safe) ────────────────────────────────────
 
-  // Determine ordering: dogs then cats
+const S = {
+  wrapper: 'font-family:Arial,Helvetica,sans-serif;color:#1f2937;max-width:520px;margin:0 auto;',
+  header: 'background-color:#0081E2;padding:20px;text-align:center;border-radius:8px 8px 0 0;',
+  headerTitle: 'color:#ffffff;font-size:18px;font-weight:700;margin:0;',
+  headerSub: 'color:#bfdbfe;font-size:14px;margin:4px 0 0;',
+  body: 'padding:16px;',
+  card: 'background-color:#ffffff;border:1px solid #e5e7eb;border-radius:8px;margin-bottom:12px;overflow:hidden;',
+  cardHeader: 'background-color:#f9fafb;padding:10px 14px;border-bottom:1px solid #f3f4f6;font-size:14px;font-weight:600;color:#111827;',
+  cardBody: 'padding:12px 14px;',
+  serviceName: 'font-size:14px;font-weight:600;color:#374151;margin:0 0 8px;',
+  serviceRow: 'font-size:13px;color:#374151;',
+  serviceDetail: 'font-size:11px;color:#9ca3af;',
+  servicePrice: 'font-size:13px;font-weight:600;color:#111827;',
+  includes: 'font-size:12px;color:#0081E2;font-style:italic;margin:6px 0;',
+  addOnLabel: 'font-size:13px;color:#6b7280;',
+  addOnPrice: 'font-size:13px;color:#374151;',
+  subtotalRow: 'border-top:1px solid #f3f4f6;padding-top:8px;margin-top:8px;font-size:13px;',
+  // pricing grid
+  table: 'width:100%;border-collapse:collapse;font-size:13px;margin-bottom:4px;',
+  th: 'padding:4px 8px;font-weight:600;font-size:11px;color:#9ca3af;text-transform:uppercase;letter-spacing:0.5px;border-bottom:1px solid #e5e7eb;',
+  thLeft: 'text-align:left;',
+  thRight: 'text-align:right;',
+  td: 'padding:5px 8px;border-bottom:1px solid #f3f4f6;',
+  tdSize: 'color:#374151;font-weight:500;',
+  tdSizeSub: 'color:#9ca3af;font-weight:400;font-size:11px;',
+  tdPrice: 'text-align:right;color:#111827;font-weight:600;',
+  // totals
+  totalsCard: 'background-color:#ffffff;border:1px solid #e5e7eb;border-radius:8px;padding:14px;margin-bottom:12px;',
+  totalLabel: 'font-size:13px;color:#6b7280;',
+  totalValue: 'font-size:13px;font-weight:600;color:#374151;',
+  grandLabel: 'font-size:15px;font-weight:700;color:#111827;',
+  grandValue: 'font-size:15px;font-weight:700;color:#111827;',
+  depends: 'font-size:12px;color:#9ca3af;font-style:italic;text-align:right;padding-top:4px;',
+  timeLabel: 'font-size:12px;color:#9ca3af;text-align:right;',
+  disclaimer: 'background-color:#fffbeb;border:1px solid #fcd34d;border-radius:8px;padding:12px;font-size:12px;color:#92400e;line-height:1.5;',
+};
+
+// ─── HTML email builder ───────────────────────────────────────────────────
+
+function buildEmailHtml(estimate, pets) {
+  const h = []; // html fragments
+
+  h.push(`<div style="${S.wrapper}">`);
+
+  // Header
+  h.push(`<div style="${S.header}">`);
+  h.push(`<p style="${S.headerTitle}">Zoomin Groomin Lowcountry</p>`);
+  h.push(`<p style="${S.headerSub}">Your Grooming Estimate</p>`);
+  h.push(`</div>`);
+
+  h.push(`<div style="${S.body}">`);
+
+  // Ordered pets: dogs then cats
   const dogs = estimate.pets.filter((p) => pets[p.petIndex]?.petType === 'dog');
   const cats = estimate.pets.filter((p) => pets[p.petIndex]?.petType === 'cat');
-  let dogNum = 0;
-  let catNum = 0;
+  let dogNum = 0, catNum = 0;
   const ordered = [...dogs, ...cats].map((pet) => {
     const isDog = pets[pet.petIndex]?.petType === 'dog';
     const num = isDog ? ++dogNum : ++catNum;
     const fallback = `${isDog ? 'Dog' : 'Cat'} ${num}`;
     const displayName =
-      pet.petName && pet.petName !== `Pet ${pet.petIndex + 1}`
-        ? pet.petName
-        : fallback;
+      pet.petName && pet.petName !== `Pet ${pet.petIndex + 1}` ? pet.petName : fallback;
     return { ...pet, isDog, displayName };
   });
 
+  // Pet cards
   for (const pet of ordered) {
-    const emoji = pet.isDog ? '🐶' : '🐱';
-    lines.push(`${emoji} ${pet.displayName}`);
-    lines.push('─'.repeat(30));
+    const emoji = pet.isDog ? '&#128054;' : '&#128049;';
+    h.push(`<div style="${S.card}">`);
+    h.push(`<div style="${S.cardHeader}">${emoji}&nbsp; ${pet.displayName}</div>`);
+    h.push(`<div style="${S.cardBody}">`);
 
     if (pet.isRange) {
-      const petState = pets[pet.petIndex];
-      const mode = petState?.weightMode || 'exact';
-      const coatTypes = petState?.coatType === 'both' ? ['short', 'long'] : [petState?.coatType || 'short'];
-      const multiCoat = coatTypes.length > 1;
-
-      lines.push(`Service: ${pet.service}`);
-      lines.push('');
-
-      // Build weight class rows
-      let weightClassRows = [];
-      if (pet.isDog && mode === 'range') {
-        weightClassRows = getWeightClassesInRange(Number(petState.weightMin), Number(petState.weightMax));
-      } else if (pet.isDog) {
-        const row = pet.matrix.rows[0];
-        const wc = WEIGHT_CLASSES.find((w) => w.key === row.weightClass);
-        weightClassRows = [{ key: row.weightClass, label: wc?.label || row.weightClass, minLbs: wc?.minLbs, maxLbs: wc?.maxLbs }];
-      }
-
-      // Build lookup
-      const lookup = {};
-      for (const row of pet.matrix.rows) {
-        lookup[`${row.weightClass || 'cat'}_${row.coatType}`] = row.servicePrice;
-      }
-
-      if (weightClassRows.length > 0) {
-        // Table header
-        const sizeColWidth = Math.max(
-          4,
-          ...weightClassRows.map((wc) => {
-            const lbl = wc.minLbs != null ? `${wc.label} (${wc.minLbs}–${wc.maxLbs} lbs)` : wc.label;
-            return lbl.length;
-          }),
-        );
-        const coatHeaders = multiCoat ? coatTypes : ['Price'];
-        const header = `  ${'Size'.padEnd(sizeColWidth)}  ${coatHeaders.map((c) => c.charAt(0).toUpperCase() + c.slice(1)).map((c) => c.padStart(8)).join('  ')}`;
-        lines.push(header);
-
-        for (const wc of weightClassRows) {
-          const sizeLabel = wc.minLbs != null ? `${wc.label} (${wc.minLbs}–${wc.maxLbs} lbs)` : wc.label;
-          const prices = coatTypes.map((c) => {
-            const p = lookup[`${wc.key}_${c}`];
-            return p != null ? `$${p}` : '—';
-          });
-          lines.push(`  ${sizeLabel.padEnd(sizeColWidth)}  ${prices.map((p) => p.padStart(8)).join('  ')}`);
-        }
-      } else {
-        // Cat with both coats — no weight rows
-        const coatHeaders = coatTypes.map((c) => c.charAt(0).toUpperCase() + c.slice(1));
-        lines.push(`  ${coatHeaders.map((c) => c.padStart(8)).join('  ')}`);
-        const prices = coatTypes.map((c) => {
-          const p = lookup[`cat_${c}`];
-          return p != null ? `$${p}` : '—';
-        });
-        lines.push(`  ${prices.map((p) => p.padStart(8)).join('  ')}`);
-      }
-
-      lines.push('');
-      lines.push('Includes teeth cleaning, nail trimming & ear cleaning');
-
-      if (pet.addOns.length > 0) {
-        for (const a of pet.addOns) {
-          lines.push(`  + ${a.label}${a.price > 0 ? `  ${fmtPrice(a.price)}` : ''}`);
-        }
-      }
-
-      lines.push(`Est. time: ${fmtDurRange(pet.minDuration, pet.maxDuration)}`);
-      lines.push(`Subtotal: ${fmtPriceRange(pet.minPrice, pet.maxPrice)}`);
+      buildRangePetHtml(h, pet, pets);
     } else {
-      // Exact pet
-      const detail = pet.weightClass
-        ? `${pet.weightLbs}lb · ${pet.weightClass} · ${pet.coatType} coat`
-        : `${pet.coatType} coat`;
-      lines.push(`${pet.service}  (${detail})  ${fmtPrice(pet.servicePrice)}`);
-      lines.push('Includes teeth cleaning, nail trimming & ear cleaning');
-
-      if (pet.addOns.length > 0) {
-        for (const a of pet.addOns) {
-          lines.push(`  + ${a.label}${a.price > 0 ? `  ${fmtPrice(a.price)}` : ''}`);
-        }
-      }
-
-      lines.push(`Est. time: ${formatDuration(pet.totalDuration)}`);
-      lines.push(`Subtotal: ${fmtPrice(pet.totalPrice)}`);
+      buildExactPetHtml(h, pet);
     }
 
-    lines.push('');
+    h.push(`</div></div>`);
   }
 
-  // Totals
-  lines.push('─'.repeat(30));
-  if (estimate.isRange) {
-    lines.push(`Subtotal:  ${fmtPriceRange(estimate.subtotalMin, estimate.subtotalMax)}`);
-  } else {
-    lines.push(`Subtotal:  ${fmtPrice(estimate.subtotalMin)}`);
-  }
+  // Totals card
+  h.push(`<div style="${S.totalsCard}">`);
+  h.push(`<table style="width:100%;border-collapse:collapse;">`);
+
+  // Subtotal
+  const subtotalVal = estimate.isRange
+    ? fmtPriceRange(estimate.subtotalMin, estimate.subtotalMax)
+    : fmtPrice(estimate.subtotalMin);
+  h.push(`<tr><td style="${S.totalLabel};padding:3px 0;">Subtotal</td><td style="${S.totalValue};text-align:right;padding:3px 0;">${subtotalVal}</td></tr>`);
+
+  // Visit fee
   if (estimate.visitFee > 0) {
-    lines.push(`${estimate.visitFeeLabel}:  +${fmtPrice(estimate.visitFee)}`);
+    h.push(`<tr><td style="${S.totalLabel};padding:3px 0;">${estimate.visitFeeLabel}</td><td style="${S.totalValue};text-align:right;padding:3px 0;">+${fmtPrice(estimate.visitFee)}</td></tr>`);
   }
-  if (estimate.isRange) {
-    lines.push(`Estimated Total:  ${fmtPriceRange(estimate.totalPriceMin, estimate.totalPriceMax)}`);
-    lines.push(`Est. time:  ${fmtDurRange(estimate.totalDurationMin, estimate.totalDurationMax)}`);
 
+  // Grand total
+  const totalVal = estimate.isRange
+    ? fmtPriceRange(estimate.totalPriceMin, estimate.totalPriceMax)
+    : fmtPrice(estimate.totalPriceMin);
+  h.push(`<tr><td colspan="2" style="border-top:1px solid #e5e7eb;padding-top:8px;"></td></tr>`);
+  h.push(`<tr><td style="${S.grandLabel};padding:3px 0;">Estimated Total</td><td style="${S.grandValue};text-align:right;padding:3px 0;">${totalVal}</td></tr>`);
+
+  // Est. time
+  const timeVal = estimate.isRange
+    ? fmtDurRange(estimate.totalDurationMin, estimate.totalDurationMax)
+    : formatDuration(estimate.totalDurationMin);
+  h.push(`<tr><td colspan="2" style="${S.timeLabel};padding:3px 0;">${timeVal}</td></tr>`);
+
+  h.push(`</table>`);
+
+  // Range depends on
+  if (estimate.isRange) {
     const hasWeight = pets.some((p) => (p.weightMode || 'exact') === 'range');
     const hasCoat = pets.some((p) => p.coatType === 'both');
     const depends = hasWeight && hasCoat ? 'weight and coat type' : hasWeight ? 'weight' : 'coat type';
-    lines.push(`(Range depends on ${depends})`);
-  } else {
-    lines.push(`Estimated Total:  ${fmtPrice(estimate.totalPriceMin)}`);
-    lines.push(`Est. time:  ${formatDuration(estimate.totalDurationMin)}`);
+    h.push(`<p style="${S.depends}">Range depends on ${depends}</p>`);
   }
 
-  lines.push('');
-  lines.push('Please note: This is an estimate only and is subject to change based on your pet\'s condition, behavior, and specific grooming needs. Final pricing will be confirmed during booking.');
+  h.push(`</div>`);
 
-  return lines.join('\n');
+  // Disclaimer
+  h.push(`<div style="${S.disclaimer}">`);
+  h.push(`<strong>Please note:</strong> This is an estimate only and is subject to change based on your pet&rsquo;s condition, behavior, and specific grooming needs. Final pricing will be confirmed during booking.`);
+  h.push(`</div>`);
+
+  h.push(`</div></div>`);
+  return h.join('');
+}
+
+function buildExactPetHtml(h, pet) {
+  // Service row
+  const detail = pet.weightClass
+    ? `${pet.weightLbs}lb &middot; ${pet.weightClass} &middot; ${pet.coatType} coat`
+    : `${pet.coatType} coat`;
+  h.push(`<table style="width:100%;border-collapse:collapse;">`);
+  h.push(`<tr><td style="${S.serviceRow};padding:2px 0;">${pet.service} <span style="${S.serviceDetail}">(${detail})</span></td><td style="${S.servicePrice};text-align:right;padding:2px 0;">${fmtPrice(pet.servicePrice)}</td></tr>`);
+  h.push(`</table>`);
+
+  h.push(`<p style="${S.includes}">Includes teeth cleaning, nail trimming &amp; ear cleaning</p>`);
+
+  if (pet.addOns.length > 0) {
+    h.push(`<table style="width:100%;border-collapse:collapse;">`);
+    for (const a of pet.addOns) {
+      h.push(`<tr><td style="${S.addOnLabel};padding:2px 0;">+ ${a.label}</td><td style="${S.addOnPrice};text-align:right;padding:2px 0;">${fmtPrice(a.price)}</td></tr>`);
+    }
+    h.push(`</table>`);
+  }
+
+  // Subtotal + duration
+  h.push(`<div style="${S.subtotalRow}">`);
+  h.push(`<table style="width:100%;border-collapse:collapse;"><tr>`);
+  h.push(`<td style="${S.timeLabel};text-align:left;padding:0;">Est. time: ${formatDuration(pet.totalDuration)}</td>`);
+  h.push(`<td style="${S.servicePrice};text-align:right;padding:0;">${fmtPrice(pet.totalPrice)}</td>`);
+  h.push(`</tr></table></div>`);
+}
+
+function buildRangePetHtml(h, pet, pets) {
+  const petState = pets[pet.petIndex];
+  const mode = petState?.weightMode || 'exact';
+  const coatTypes = petState?.coatType === 'both' ? ['short', 'long'] : [petState?.coatType || 'short'];
+  const multiCoat = coatTypes.length > 1;
+
+  // Service name
+  h.push(`<p style="${S.serviceName}">${pet.service}</p>`);
+
+  // Weight class rows
+  let weightClassRows = [];
+  if (pet.isDog && mode === 'range') {
+    weightClassRows = getWeightClassesInRange(Number(petState.weightMin), Number(petState.weightMax));
+  } else if (pet.isDog) {
+    const row = pet.matrix.rows[0];
+    const wc = WEIGHT_CLASSES.find((w) => w.key === row.weightClass);
+    weightClassRows = [{ key: row.weightClass, label: wc?.label || row.weightClass, minLbs: wc?.minLbs, maxLbs: wc?.maxLbs }];
+  }
+
+  const hasWeightRows = weightClassRows.length > 0;
+
+  // Build lookup
+  const lookup = {};
+  for (const row of pet.matrix.rows) {
+    lookup[`${row.weightClass || 'cat'}_${row.coatType}`] = row.servicePrice;
+  }
+
+  // Pricing table
+  h.push(`<table style="${S.table}">`);
+  h.push(`<thead><tr>`);
+  if (hasWeightRows) {
+    h.push(`<th style="${S.th}${S.thLeft}">Size</th>`);
+  }
+  if (multiCoat) {
+    for (const c of coatTypes) {
+      h.push(`<th style="${S.th}${S.thRight}">${c.charAt(0).toUpperCase() + c.slice(1)}</th>`);
+    }
+  } else {
+    h.push(`<th style="${S.th}${S.thRight}">Price</th>`);
+  }
+  h.push(`</tr></thead><tbody>`);
+
+  if (hasWeightRows) {
+    for (const wc of weightClassRows) {
+      h.push(`<tr>`);
+      const lbsRange = wc.minLbs != null ? ` <span style="${S.tdSizeSub}">(${wc.minLbs}&ndash;${wc.maxLbs} lbs)</span>` : '';
+      h.push(`<td style="${S.td}${S.tdSize}">${wc.label}${lbsRange}</td>`);
+      for (const c of coatTypes) {
+        const p = lookup[`${wc.key}_${c}`];
+        h.push(`<td style="${S.td}${S.tdPrice}">${p != null ? `$${p}` : '&mdash;'}</td>`);
+      }
+      h.push(`</tr>`);
+    }
+  } else {
+    // Cat with both coats
+    h.push(`<tr>`);
+    for (const c of coatTypes) {
+      const p = lookup[`cat_${c}`];
+      h.push(`<td style="${S.td}${S.tdPrice}">${p != null ? `$${p}` : '&mdash;'}</td>`);
+    }
+    h.push(`</tr>`);
+  }
+  h.push(`</tbody></table>`);
+
+  h.push(`<p style="${S.includes}">Includes teeth cleaning, nail trimming &amp; ear cleaning</p>`);
+
+  if (pet.addOns.length > 0) {
+    h.push(`<table style="width:100%;border-collapse:collapse;">`);
+    for (const a of pet.addOns) {
+      h.push(`<tr><td style="${S.addOnLabel};padding:2px 0;">+ ${a.label}</td><td style="${S.addOnPrice};text-align:right;padding:2px 0;">${fmtPrice(a.price)}</td></tr>`);
+    }
+    h.push(`</table>`);
+  }
+
+  // Subtotal + duration
+  h.push(`<div style="${S.subtotalRow}">`);
+  h.push(`<table style="width:100%;border-collapse:collapse;"><tr>`);
+  h.push(`<td style="${S.timeLabel};text-align:left;padding:0;">Est. time: ${fmtDurRange(pet.minDuration, pet.maxDuration)}</td>`);
+  h.push(`<td style="${S.servicePrice};text-align:right;padding:0;">${fmtPriceRange(pet.minPrice, pet.maxPrice)}</td>`);
+  h.push(`</tr></table></div>`);
 }
 
 // ─── Component ────────────────────────────────────────────────────────────
@@ -197,24 +293,36 @@ export default function ShareModal({ pets, waiveVisitFee, estimate, onClose }) {
         onClose();
       }, 1500);
     } catch {
-      // Last resort: prompt
       window.prompt('Copy this link:', url);
       onClose();
     }
   }
 
   async function handleEmailCopy() {
-    const body = buildEmailBody(estimate, pets);
+    const html = buildEmailHtml(estimate, pets);
     try {
-      await navigator.clipboard.writeText(body);
+      // Copy as rich text (HTML) so it pastes formatted in email clients
+      const blob = new Blob([html], { type: 'text/html' });
+      const item = new ClipboardItem({ 'text/html': blob });
+      await navigator.clipboard.write([item]);
       setCopied('email');
       setTimeout(() => {
         setCopied(null);
         onClose();
       }, 1500);
     } catch {
-      window.prompt('Copy this estimate:', body);
-      onClose();
+      // Fallback: copy as plain HTML source
+      try {
+        await navigator.clipboard.writeText(html);
+        setCopied('email');
+        setTimeout(() => {
+          setCopied(null);
+          onClose();
+        }, 1500);
+      } catch {
+        window.prompt('Copy this HTML into your email:', html);
+        onClose();
+      }
     }
   }
 
@@ -278,7 +386,7 @@ export default function ShareModal({ pets, waiveVisitFee, estimate, onClose }) {
               <span className="text-xl">📧</span>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium text-gray-900">Copy for Email</p>
-                <p className="text-xs text-gray-500">Formatted estimate text — paste into any email</p>
+                <p className="text-xs text-gray-500">Rich HTML estimate — paste into any email</p>
               </div>
               {copied === 'email' && (
                 <span className="text-xs font-medium text-green-600 shrink-0">Copied!</span>
