@@ -26,40 +26,40 @@ function fmtPriceRange(min, max) {
 // ─── Shared inline styles (email-safe) ────────────────────────────────────
 
 const S = {
-  wrapper: 'font-family:Arial,Helvetica,sans-serif;color:#1f2937;max-width:520px;margin:0 auto;',
+  wrapper: 'font-family:Arial,Helvetica,sans-serif;color:#1f2937;max-width:520px;width:100%;margin:0 auto;box-sizing:border-box;word-wrap:break-word;overflow-wrap:break-word;',
   header: 'background-color:#0081E2;padding:20px;text-align:center;border-radius:8px 8px 0 0;',
   headerTitle: 'color:#ffffff;font-size:18px;font-weight:700;margin:0;',
   headerSub: 'color:#bfdbfe;font-size:14px;margin:4px 0 0;',
   body: 'padding:16px;',
-  card: 'background-color:#ffffff;border:1px solid #e5e7eb;border-radius:8px;margin-bottom:12px;overflow:hidden;',
+  card: 'background-color:#ffffff;border:1px solid #e5e7eb;border-radius:8px;margin-bottom:12px;overflow:hidden;box-sizing:border-box;',
   cardHeader: 'background-color:#f9fafb;padding:10px 14px;border-bottom:1px solid #f3f4f6;font-size:14px;font-weight:600;color:#111827;',
   cardBody: 'padding:12px 14px;',
   serviceName: 'font-size:14px;font-weight:600;color:#374151;margin:0 0 8px;',
   serviceRow: 'font-size:13px;color:#374151;',
   serviceDetail: 'font-size:11px;color:#9ca3af;',
-  servicePrice: 'font-size:13px;font-weight:600;color:#111827;',
+  servicePrice: 'font-size:13px;font-weight:600;color:#111827;white-space:nowrap;',
   includes: 'font-size:12px;color:#0081E2;font-style:italic;margin:6px 0;',
   addOnLabel: 'font-size:13px;color:#6b7280;',
-  addOnPrice: 'font-size:13px;color:#374151;',
+  addOnPrice: 'font-size:13px;color:#374151;white-space:nowrap;',
   subtotalRow: 'border-top:1px solid #f3f4f6;padding-top:8px;margin-top:8px;font-size:13px;',
   // pricing grid
-  table: 'width:100%;border-collapse:collapse;font-size:13px;margin-bottom:4px;',
+  table: 'width:100%;table-layout:fixed;border-collapse:collapse;font-size:13px;margin-bottom:4px;',
   th: 'padding:4px 8px;font-weight:600;font-size:11px;color:#9ca3af;text-transform:uppercase;letter-spacing:0.5px;border-bottom:1px solid #e5e7eb;',
   thLeft: 'text-align:left;',
   thRight: 'text-align:right;',
   td: 'padding:5px 8px;border-bottom:1px solid #f3f4f6;',
   tdSize: 'color:#374151;font-weight:500;',
   tdSizeSub: 'color:#9ca3af;font-weight:400;font-size:11px;',
-  tdPrice: 'text-align:right;color:#111827;font-weight:600;',
+  tdPrice: 'text-align:right;color:#111827;font-weight:600;white-space:nowrap;',
   // totals
-  totalsCard: 'background-color:#ffffff;border:1px solid #e5e7eb;border-radius:8px;padding:14px;margin-bottom:12px;',
+  totalsCard: 'background-color:#ffffff;border:1px solid #e5e7eb;border-radius:8px;padding:14px;margin-bottom:12px;box-sizing:border-box;',
   totalLabel: 'font-size:13px;color:#6b7280;',
-  totalValue: 'font-size:13px;font-weight:600;color:#374151;',
+  totalValue: 'font-size:13px;font-weight:600;color:#374151;white-space:nowrap;',
   grandLabel: 'font-size:15px;font-weight:700;color:#111827;',
-  grandValue: 'font-size:15px;font-weight:700;color:#111827;',
+  grandValue: 'font-size:15px;font-weight:700;color:#111827;white-space:nowrap;',
   depends: 'font-size:12px;color:#9ca3af;font-style:italic;text-align:right;padding-top:4px;',
   timeLabel: 'font-size:12px;color:#9ca3af;text-align:right;',
-  disclaimer: 'background-color:#fffbeb;border:1px solid #fcd34d;border-radius:8px;padding:12px;font-size:12px;color:#92400e;line-height:1.5;',
+  disclaimer: 'background-color:#fffbeb;border:1px solid #fcd34d;border-radius:8px;padding:12px;font-size:12px;color:#92400e;line-height:1.5;box-sizing:border-box;',
 };
 
 // ─── HTML email builder ───────────────────────────────────────────────────
@@ -127,14 +127,14 @@ function buildExactPetHtml(h, pet) {
   const detail = pet.weightClass
     ? `${pet.weightLbs}lb &middot; ${pet.weightClass} &middot; ${pet.coatType} coat`
     : `${pet.coatType} coat`;
-  h.push(`<table style="width:100%;border-collapse:collapse;">`);
+  h.push(`<table style="width:100%;table-layout:fixed;border-collapse:collapse;">`);
   h.push(`<tr><td style="${S.serviceRow};padding:2px 0;">${pet.service} <span style="${S.serviceDetail}">(${detail})</span></td><td style="${S.servicePrice};text-align:right;padding:2px 0;">${fmtPrice(pet.servicePrice)}</td></tr>`);
   h.push(`</table>`);
 
   h.push(`<p style="${S.includes}">Includes teeth cleaning, nail trimming &amp; ear cleaning</p>`);
 
   if (pet.addOns.length > 0) {
-    h.push(`<table style="width:100%;border-collapse:collapse;">`);
+    h.push(`<table style="width:100%;table-layout:fixed;border-collapse:collapse;">`);
     for (const a of pet.addOns) {
       h.push(`<tr><td style="${S.addOnLabel};padding:2px 0;">+ ${a.label}</td><td style="${S.addOnPrice};text-align:right;padding:2px 0;">${fmtPrice(a.price)}</td></tr>`);
     }
@@ -143,7 +143,7 @@ function buildExactPetHtml(h, pet) {
 
   // Subtotal + duration
   h.push(`<div style="${S.subtotalRow}">`);
-  h.push(`<table style="width:100%;border-collapse:collapse;"><tr>`);
+  h.push(`<table style="width:100%;table-layout:fixed;border-collapse:collapse;"><tr>`);
   h.push(`<td style="${S.timeLabel};text-align:left;padding:0;">Est. time: ${formatDuration(pet.totalDuration)}</td>`);
   h.push(`<td style="${S.servicePrice};text-align:right;padding:0;">${fmtPrice(pet.totalPrice)}</td>`);
   h.push(`</tr></table></div>`);
@@ -182,7 +182,7 @@ function buildRangePetHtml(h, pet, pets) {
   h.push(`<p style="${S.includes}">Includes teeth cleaning, nail trimming &amp; ear cleaning</p>`);
 
   if (pet.addOns.length > 0) {
-    h.push(`<table style="width:100%;border-collapse:collapse;">`);
+    h.push(`<table style="width:100%;table-layout:fixed;border-collapse:collapse;">`);
     for (const a of pet.addOns) {
       h.push(`<tr><td style="${S.addOnLabel};padding:2px 0;">+ ${a.label}</td><td style="${S.addOnPrice};text-align:right;padding:2px 0;">${fmtPrice(a.price)}</td></tr>`);
     }
@@ -191,7 +191,7 @@ function buildRangePetHtml(h, pet, pets) {
 
   // Subtotal + duration
   h.push(`<div style="${S.subtotalRow}">`);
-  h.push(`<table style="width:100%;border-collapse:collapse;"><tr>`);
+  h.push(`<table style="width:100%;table-layout:fixed;border-collapse:collapse;"><tr>`);
   h.push(`<td style="${S.timeLabel};text-align:left;padding:0;">Est. time: ${fmtDurRange(pet.minDuration, pet.maxDuration)}</td>`);
   h.push(`<td style="${S.servicePrice};text-align:right;padding:0;">${fmtPriceRange(pet.minPrice, pet.maxPrice)}</td>`);
   h.push(`</tr></table></div>`);
@@ -237,7 +237,7 @@ function buildPricingGridHtml(h, { hasWeightRows, weightClassRows, coatTypes, mu
 
 function buildTotalsHtml(h, estimate, pets) {
   h.push(`<div style="${S.totalsCard}">`);
-  h.push(`<table style="width:100%;border-collapse:collapse;">`);
+  h.push(`<table style="width:100%;table-layout:fixed;border-collapse:collapse;">`);
 
   // Subtotal
   const subtotalVal = estimate.isRange
@@ -377,7 +377,7 @@ function buildCompareEmailHtml(estimate, pets) {
 
     // Add-ons
     if (pet.addOns.length > 0) {
-      h.push(`<table style="width:100%;border-collapse:collapse;">`);
+      h.push(`<table style="width:100%;table-layout:fixed;border-collapse:collapse;">`);
       for (const a of pet.addOns) {
         h.push(`<tr><td style="${S.addOnLabel};padding:2px 0;">+ ${a.label}</td><td style="${S.addOnPrice};text-align:right;padding:2px 0;">${fmtPrice(a.price)}</td></tr>`);
       }
@@ -386,7 +386,7 @@ function buildCompareEmailHtml(estimate, pets) {
 
     // Pet subtotal
     h.push(`<div style="${S.subtotalRow}">`);
-    h.push(`<table style="width:100%;border-collapse:collapse;"><tr>`);
+    h.push(`<table style="width:100%;table-layout:fixed;border-collapse:collapse;"><tr>`);
     h.push(`<td style="${S.timeLabel};text-align:left;padding:0;">Est. time: ${fmtDurRange(pet.minDuration, pet.maxDuration)}</td>`);
     h.push(`<td style="${S.servicePrice};text-align:right;padding:0;">${fmtPriceRange(pet.minPrice, pet.maxPrice)}</td>`);
     h.push(`</tr></table></div>`);
