@@ -99,7 +99,7 @@ export default function App({ initialEstimate }) {
 
   const estimate = useMemo(() => {
     const ready = pets.every((p) => {
-      if (!p.serviceKey) return false;
+      if (!compareServices && !p.serviceKey) return false;
       if (p.petType === 'cat') return true;
       const mode = p.weightMode || 'exact';
       if (mode === 'range') {
@@ -418,6 +418,7 @@ export default function App({ initialEstimate }) {
             pet={pet}
             index={i}
             canRemove={pets.length > 1}
+            compareServices={compareServices}
             onUpdate={(changes) => updatePet(pet.id, changes)}
             onRemove={() => removePet(pet.id)}
           />

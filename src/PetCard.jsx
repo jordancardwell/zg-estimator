@@ -8,7 +8,7 @@ import {
 
 const weightClasses = listWeightClasses();
 
-export default function PetCard({ pet, index, canRemove, onUpdate, onRemove }) {
+export default function PetCard({ pet, index, canRemove, compareServices, onUpdate, onRemove }) {
   const [addOnsOpen, setAddOnsOpen] = useState(pet.addOnKeys.length > 0);
   const services =
     pet.petType === 'cat' ? listCatServices() : listDogServices();
@@ -210,16 +210,23 @@ export default function PetCard({ pet, index, canRemove, onUpdate, onRemove }) {
             Service
           </label>
           <select
-            value={pet.serviceKey}
+            value={compareServices ? '__compare__' : pet.serviceKey}
             onChange={(e) => onUpdate({ serviceKey: e.target.value })}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none"
+            disabled={compareServices}
+            className={`w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none ${compareServices ? 'opacity-60 cursor-not-allowed' : ''}`}
           >
-            <option value="">Select a service…</option>
-            {services.map((s) => (
-              <option key={s.key} value={s.key}>
-                {s.label}
-              </option>
-            ))}
+            {compareServices ? (
+              <option value="__compare__">Comparing all services</option>
+            ) : (
+              <>
+                <option value="">Select a service…</option>
+                {services.map((s) => (
+                  <option key={s.key} value={s.key}>
+                    {s.label}
+                  </option>
+                ))}
+              </>
+            )}
           </select>
         </div>
 
