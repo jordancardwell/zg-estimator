@@ -36,7 +36,7 @@ function fromBase64Url(b64) {
  *
  * Top-level: { p: [...pets], v: 1|omitted }
  */
-export function encodeEstimate(pets, waiveVisitFee) {
+export function encodeEstimate(pets, waiveVisitFee, compareServices = false) {
   const compact = {
     p: pets.map((pet) => {
       const isDog = pet.petType === 'dog';
@@ -63,6 +63,7 @@ export function encodeEstimate(pets, waiveVisitFee) {
     }),
   };
   if (waiveVisitFee) compact.v = 1;
+  if (compareServices) compact.cmp = 1;
   return toBase64Url(JSON.stringify(compact));
 }
 
@@ -93,7 +94,7 @@ export function decodeEstimate(encoded) {
       };
     });
 
-    return { pets, waiveVisitFee: data.v === 1 };
+    return { pets, waiveVisitFee: data.v === 1, compareServices: data.cmp === 1 };
   } catch {
     return null;
   }
@@ -107,8 +108,8 @@ export function decodeEstimate(encoded) {
  * @param {boolean} waiveVisitFee
  * @param {boolean} isClient - true for read-only client link
  */
-export function buildShareUrl(pets, waiveVisitFee, isClient = false) {
-  const encoded = encodeEstimate(pets, waiveVisitFee);
+export function buildShareUrl(pets, waiveVisitFee, isClient = false, compareServices = false) {
+  const encoded = encodeEstimate(pets, waiveVisitFee, compareServices);
   const url = new URL(window.location.origin + window.location.pathname);
   url.searchParams.set('estimate', encoded);
   if (isClient) url.searchParams.set('client', 'true');
@@ -130,5 +131,6 @@ export function parseShareUrl() {
   return {
     ...result,
     isClient: params.get('client') === 'true',
+    compareServices: result.compareServices ?? false,
   };
 }

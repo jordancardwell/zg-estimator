@@ -65,6 +65,10 @@ const S = {
 // ─── HTML email builder ───────────────────────────────────────────────────
 
 function buildEmailHtml(estimate, pets) {
+  if (estimate.isCompareMode) {
+    return buildCompareEmailHtml(estimate, pets);
+  }
+
   const h = []; // html fragments
 
   h.push(`<div style="${S.wrapper}">`);
@@ -107,44 +111,7 @@ function buildEmailHtml(estimate, pets) {
   }
 
   // Totals card
-  h.push(`<div style="${S.totalsCard}">`);
-  h.push(`<table style="width:100%;border-collapse:collapse;">`);
-
-  // Subtotal
-  const subtotalVal = estimate.isRange
-    ? fmtPriceRange(estimate.subtotalMin, estimate.subtotalMax)
-    : fmtPrice(estimate.subtotalMin);
-  h.push(`<tr><td style="${S.totalLabel};padding:3px 0;">Subtotal</td><td style="${S.totalValue};text-align:right;padding:3px 0;">${subtotalVal}</td></tr>`);
-
-  // Visit fee
-  if (estimate.visitFee > 0) {
-    h.push(`<tr><td style="${S.totalLabel};padding:3px 0;">${estimate.visitFeeLabel}</td><td style="${S.totalValue};text-align:right;padding:3px 0;">+${fmtPrice(estimate.visitFee)}</td></tr>`);
-  }
-
-  // Grand total
-  const totalVal = estimate.isRange
-    ? fmtPriceRange(estimate.totalPriceMin, estimate.totalPriceMax)
-    : fmtPrice(estimate.totalPriceMin);
-  h.push(`<tr><td colspan="2" style="border-top:1px solid #e5e7eb;padding-top:8px;"></td></tr>`);
-  h.push(`<tr><td style="${S.grandLabel};padding:3px 0;">Estimated Total</td><td style="${S.grandValue};text-align:right;padding:3px 0;">${totalVal}</td></tr>`);
-
-  // Est. time
-  const timeVal = estimate.isRange
-    ? fmtDurRange(estimate.totalDurationMin, estimate.totalDurationMax)
-    : formatDuration(estimate.totalDurationMin);
-  h.push(`<tr><td colspan="2" style="${S.timeLabel};padding:3px 0;">${timeVal}</td></tr>`);
-
-  h.push(`</table>`);
-
-  // Range depends on
-  if (estimate.isRange) {
-    const hasWeight = pets.some((p) => (p.weightMode || 'exact') === 'range');
-    const hasCoat = pets.some((p) => p.coatType === 'both');
-    const depends = hasWeight && hasCoat ? 'weight and coat type' : hasWeight ? 'weight' : 'coat type';
-    h.push(`<p style="${S.depends}">Range depends on ${depends}</p>`);
-  }
-
-  h.push(`</div>`);
+  buildTotalsHtml(h, estimate, pets);
 
   // Disclaimer
   h.push(`<div style="${S.disclaimer}">`);
@@ -210,6 +177,27 @@ function buildRangePetHtml(h, pet, pets) {
   }
 
   // Pricing table
+  buildPricingGridHtml(h, { hasWeightRows, weightClassRows, coatTypes, multiCoat, lookup });
+
+  h.push(`<p style="${S.includes}">Includes teeth cleaning, nail trimming &amp; ear cleaning</p>`);
+
+  if (pet.addOns.length > 0) {
+    h.push(`<table style="width:100%;border-collapse:collapse;">`);
+    for (const a of pet.addOns) {
+      h.push(`<tr><td style="${S.addOnLabel};padding:2px 0;">+ ${a.label}</td><td style="${S.addOnPrice};text-align:right;padding:2px 0;">${fmtPrice(a.price)}</td></tr>`);
+    }
+    h.push(`</table>`);
+  }
+
+  // Subtotal + duration
+  h.push(`<div style="${S.subtotalRow}">`);
+  h.push(`<table style="width:100%;border-collapse:collapse;"><tr>`);
+  h.push(`<td style="${S.timeLabel};text-align:left;padding:0;">Est. time: ${fmtDurRange(pet.minDuration, pet.maxDuration)}</td>`);
+  h.push(`<td style="${S.servicePrice};text-align:right;padding:0;">${fmtPriceRange(pet.minPrice, pet.maxPrice)}</td>`);
+  h.push(`</tr></table></div>`);
+}
+
+function buildPricingGridHtml(h, { hasWeightRows, weightClassRows, coatTypes, multiCoat, lookup }) {
   h.push(`<table style="${S.table}">`);
   h.push(`<thead><tr>`);
   if (hasWeightRows) {
@@ -245,32 +233,186 @@ function buildRangePetHtml(h, pet, pets) {
     h.push(`</tr>`);
   }
   h.push(`</tbody></table>`);
+}
 
-  h.push(`<p style="${S.includes}">Includes teeth cleaning, nail trimming &amp; ear cleaning</p>`);
+function buildTotalsHtml(h, estimate, pets) {
+  h.push(`<div style="${S.totalsCard}">`);
+  h.push(`<table style="width:100%;border-collapse:collapse;">`);
 
-  if (pet.addOns.length > 0) {
-    h.push(`<table style="width:100%;border-collapse:collapse;">`);
-    for (const a of pet.addOns) {
-      h.push(`<tr><td style="${S.addOnLabel};padding:2px 0;">+ ${a.label}</td><td style="${S.addOnPrice};text-align:right;padding:2px 0;">${fmtPrice(a.price)}</td></tr>`);
-    }
-    h.push(`</table>`);
+  // Subtotal
+  const subtotalVal = estimate.isRange
+    ? fmtPriceRange(estimate.subtotalMin, estimate.subtotalMax)
+    : fmtPrice(estimate.subtotalMin);
+  h.push(`<tr><td style="${S.totalLabel};padding:3px 0;">Subtotal</td><td style="${S.totalValue};text-align:right;padding:3px 0;">${subtotalVal}</td></tr>`);
+
+  // Visit fee
+  if (estimate.visitFee > 0) {
+    h.push(`<tr><td style="${S.totalLabel};padding:3px 0;">${estimate.visitFeeLabel}</td><td style="${S.totalValue};text-align:right;padding:3px 0;">+${fmtPrice(estimate.visitFee)}</td></tr>`);
   }
 
-  // Subtotal + duration
-  h.push(`<div style="${S.subtotalRow}">`);
-  h.push(`<table style="width:100%;border-collapse:collapse;"><tr>`);
-  h.push(`<td style="${S.timeLabel};text-align:left;padding:0;">Est. time: ${fmtDurRange(pet.minDuration, pet.maxDuration)}</td>`);
-  h.push(`<td style="${S.servicePrice};text-align:right;padding:0;">${fmtPriceRange(pet.minPrice, pet.maxPrice)}</td>`);
-  h.push(`</tr></table></div>`);
+  // Grand total
+  const totalVal = estimate.isRange
+    ? fmtPriceRange(estimate.totalPriceMin, estimate.totalPriceMax)
+    : fmtPrice(estimate.totalPriceMin);
+  h.push(`<tr><td colspan="2" style="border-top:1px solid #e5e7eb;padding-top:8px;"></td></tr>`);
+  const totalLabel = estimate.isCompareMode ? 'Price Range' : 'Estimated Total';
+  h.push(`<tr><td style="${S.grandLabel};padding:3px 0;">${totalLabel}</td><td style="${S.grandValue};text-align:right;padding:3px 0;">${totalVal}</td></tr>`);
+
+  // Est. time
+  const timeVal = estimate.isRange
+    ? fmtDurRange(estimate.totalDurationMin, estimate.totalDurationMax)
+    : formatDuration(estimate.totalDurationMin);
+  h.push(`<tr><td colspan="2" style="${S.timeLabel};padding:3px 0;">${timeVal}</td></tr>`);
+
+  h.push(`</table>`);
+
+  // Range depends on
+  if (estimate.isRange) {
+    const factors = [];
+    if (estimate.isCompareMode) factors.push('service selection');
+    if (pets.some((p) => (p.weightMode || 'exact') === 'range')) factors.push('weight');
+    if (pets.some((p) => p.coatType === 'both')) factors.push('coat type');
+    if (!estimate.isCompareMode && factors.length === 0) factors.push('coat type');
+    h.push(`<p style="${S.depends}">Range depends on ${factors.join(', ')}</p>`);
+  }
+
+  h.push(`</div>`);
+}
+
+// ─── Compare mode email builder ──────────────────────────────────────────
+
+function buildCompareEmailHtml(estimate, pets) {
+  const h = [];
+  const singleAnimal = estimate.pets.length === 1;
+
+  h.push(`<div style="${S.wrapper}">`);
+
+  // Header
+  h.push(`<div style="${S.header}">`);
+  h.push(`<p style="${S.headerTitle}">Zoomin Groomin Lowcountry</p>`);
+  h.push(`<p style="${S.headerSub}">Service Comparison</p>`);
+  h.push(`</div>`);
+
+  h.push(`<div style="${S.body}">`);
+
+  // Ordered pets: dogs then cats
+  const dogs = estimate.pets.filter((p) => p.petType === 'dog');
+  const cats = estimate.pets.filter((p) => p.petType === 'cat');
+  let dogNum = 0, catNum = 0;
+  const ordered = [...dogs, ...cats].map((pet) => {
+    const isDog = pet.petType === 'dog';
+    const num = isDog ? ++dogNum : ++catNum;
+    const fallback = `${isDog ? 'Dog' : 'Cat'} ${num}`;
+    const displayName =
+      pet.petName && pet.petName !== `Pet ${pet.petIndex + 1}` ? pet.petName : fallback;
+    return { ...pet, isDog, displayName };
+  });
+
+  for (const pet of ordered) {
+    const emoji = pet.isDog ? '&#128054;' : '&#128049;';
+    const petState = pets[pet.petIndex];
+    const isSimple = pet.services.every((s) => !s.isRange);
+
+    h.push(`<div style="${S.card}">`);
+    h.push(`<div style="${S.cardHeader}">${emoji}&nbsp; ${pet.displayName}</div>`);
+    h.push(`<div style="${S.cardBody}">`);
+
+    if (isSimple) {
+      // Flat service comparison table
+      h.push(`<table style="${S.table}">`);
+      h.push(`<thead><tr>`);
+      h.push(`<th style="${S.th}${S.thLeft}">Service</th>`);
+      h.push(`<th style="${S.th}${S.thRight}">Price</th>`);
+      h.push(`<th style="${S.th}${S.thRight}">Duration</th>`);
+      if (singleAnimal) {
+        h.push(`<th style="${S.th}${S.thRight}">Total*</th>`);
+      }
+      h.push(`</tr></thead><tbody>`);
+
+      for (const svc of pet.services) {
+        const allIn = svc.servicePrice + pet.addOnsTotal + estimate.visitFee;
+        h.push(`<tr>`);
+        h.push(`<td style="${S.td}${S.tdSize}">${svc.serviceLabel}</td>`);
+        h.push(`<td style="${S.td}${S.tdPrice}">$${svc.servicePrice}</td>`);
+        h.push(`<td style="${S.td}text-align:right;color:#6b7280;">${formatDuration(svc.serviceDuration)}</td>`);
+        if (singleAnimal) {
+          h.push(`<td style="${S.td}${S.tdPrice}">$${allIn}</td>`);
+        }
+        h.push(`</tr>`);
+      }
+      h.push(`</tbody></table>`);
+
+      if (singleAnimal) {
+        h.push(`<p style="font-size:11px;color:#9ca3af;font-style:italic;margin:4px 0 0;">*Total includes add-ons + visit fee</p>`);
+      }
+    } else {
+      // Per-service sub-tables for complex pets
+      const mode = petState?.weightMode || 'exact';
+      const coatTypes = petState?.coatType === 'both' ? ['short', 'long'] : [petState?.coatType || 'short'];
+      const multiCoat = coatTypes.length > 1;
+
+      for (const svc of pet.services) {
+        h.push(`<p style="${S.serviceName}">${svc.serviceLabel} <span style="font-size:12px;color:#6b7280;font-weight:400;">${fmtPriceRange(svc.minServicePrice, svc.maxServicePrice)}</span></p>`);
+
+        let weightClassRows = [];
+        if (pet.isDog && mode === 'range') {
+          weightClassRows = getWeightClassesInRange(Number(petState.weightMin), Number(petState.weightMax));
+        } else if (pet.isDog) {
+          const row = svc.matrix.rows[0];
+          const wc = WEIGHT_CLASSES.find((w) => w.key === row.weightClass);
+          weightClassRows = [{ key: row.weightClass, label: wc?.label || row.weightClass, minLbs: wc?.minLbs, maxLbs: wc?.maxLbs }];
+        }
+
+        const hasWeightRows = weightClassRows.length > 0;
+        const lookup = {};
+        for (const row of svc.matrix.rows) {
+          lookup[`${row.weightClass || 'cat'}_${row.coatType}`] = row.servicePrice;
+        }
+
+        buildPricingGridHtml(h, { hasWeightRows, weightClassRows, coatTypes, multiCoat, lookup });
+      }
+    }
+
+    h.push(`<p style="${S.includes}">Includes teeth cleaning, nail trimming &amp; ear cleaning</p>`);
+
+    // Add-ons
+    if (pet.addOns.length > 0) {
+      h.push(`<table style="width:100%;border-collapse:collapse;">`);
+      for (const a of pet.addOns) {
+        h.push(`<tr><td style="${S.addOnLabel};padding:2px 0;">+ ${a.label}</td><td style="${S.addOnPrice};text-align:right;padding:2px 0;">${fmtPrice(a.price)}</td></tr>`);
+      }
+      h.push(`</table>`);
+    }
+
+    // Pet subtotal
+    h.push(`<div style="${S.subtotalRow}">`);
+    h.push(`<table style="width:100%;border-collapse:collapse;"><tr>`);
+    h.push(`<td style="${S.timeLabel};text-align:left;padding:0;">Est. time: ${fmtDurRange(pet.minDuration, pet.maxDuration)}</td>`);
+    h.push(`<td style="${S.servicePrice};text-align:right;padding:0;">${fmtPriceRange(pet.minPrice, pet.maxPrice)}</td>`);
+    h.push(`</tr></table></div>`);
+
+    h.push(`</div></div>`);
+  }
+
+  // Totals card
+  buildTotalsHtml(h, estimate, pets);
+
+  // Disclaimer
+  h.push(`<div style="${S.disclaimer}">`);
+  h.push(`<strong>Please note:</strong> This is an estimate only and is subject to change based on your pet&rsquo;s condition, behavior, and specific grooming needs. Final pricing will be confirmed during booking.`);
+  h.push(`</div>`);
+
+  h.push(`</div></div>`);
+  return h.join('');
 }
 
 // ─── Component ────────────────────────────────────────────────────────────
 
-export default function ShareModal({ pets, waiveVisitFee, estimate, onClose }) {
+export default function ShareModal({ pets, waiveVisitFee, compareServices, estimate, onClose }) {
   const [copied, setCopied] = useState(null); // 'groomer' | 'client' | 'email' | null
 
   async function handleShare(isClient) {
-    const url = buildShareUrl(pets, waiveVisitFee, isClient);
+    const url = buildShareUrl(pets, waiveVisitFee, isClient, compareServices);
     const label = isClient ? 'ZG Grooming Estimate' : 'ZG Estimate (editable)';
 
     // Try Web Share API (mobile)

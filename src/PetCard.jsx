@@ -106,7 +106,7 @@ export default function PetCard({ pet, index, canRemove, onUpdate, onRemove }) {
                     : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
                 }`}
               >
-                {c === 'both' ? 'Both' : `${c} Hair`}
+                {c === 'both' ? 'Unknown' : `${c} Hair`}
               </button>
             ))}
           </div>

@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import {
   estimateGroom,
   estimateGroomMatrix,
+  estimateAllServices,
   estimateVisit,
   listCatServices,
   listDogServices,
@@ -35,7 +36,7 @@ function isEstimateEmpty(pets) {
   return !pets.some((p) => p.serviceKey);
 }
 
-function buildEntry(id, pets, waiveVisitFee, estimate, autoSaved) {
+function buildEntry(id, pets, waiveVisitFee, compareServices, estimate, autoSaved) {
   return {
     id,
     autoSaved,
@@ -51,6 +52,7 @@ function buildEntry(id, pets, waiveVisitFee, estimate, autoSaved) {
       addOnKeys: p.addOnKeys,
     })),
     waiveVisitFee,
+    compareServices,
     totalPrice: estimate?.totalPrice ?? 0,
     totalDuration: estimate?.totalDuration ?? 0,
     petSummaries: pets.map((p) => ({
@@ -79,6 +81,9 @@ export default function App({ initialEstimate }) {
   const [waiveVisitFee, setWaiveVisitFee] = useState(
     () => initialEstimate?.waiveVisitFee ?? false,
   );
+  const [compareServices, setCompareServices] = useState(
+    () => initialEstimate?.compareServices ?? false,
+  );
   const [historyOpen, setHistoryOpen] = useState(false);
   const [estimateId, setEstimateId] = useState(() => crypto.randomUUID());
   const [saveStatus, setSaveStatus] = useState('idle');
@@ -106,6 +111,76 @@ export default function App({ initialEstimate }) {
     if (!ready) return null;
 
     try {
+      // ── Compare-all-services mode ──────────────────────────────────────
+      if (compareServices) {
+        const petEstimates = pets.map((p, i) => {
+          const result = estimateAllServices({
+            petType: p.petType,
+            coatType: p.coatType,
+            weightMode: p.weightMode || 'exact',
+            weightLbs: p.petType === 'dog' ? Number(p.weightLbs) : undefined,
+            weightMin: p.petType === 'dog' ? Number(p.weightMin) : undefined,
+            weightMax: p.petType === 'dog' ? Number(p.weightMax) : undefined,
+            addOnKeys: p.addOnKeys,
+          });
+
+          // Compute per-pet min/max across all services + add-ons
+          let minSvcPrice = Infinity, maxSvcPrice = -Infinity;
+          let minDur = Infinity, maxDur = -Infinity;
+          for (const svc of result.services) {
+            if (svc.isRange) {
+              minSvcPrice = Math.min(minSvcPrice, svc.minServicePrice);
+              maxSvcPrice = Math.max(maxSvcPrice, svc.maxServicePrice);
+              minDur = Math.min(minDur, svc.minDuration);
+              maxDur = Math.max(maxDur, svc.maxDuration);
+            } else {
+              minSvcPrice = Math.min(minSvcPrice, svc.servicePrice);
+              maxSvcPrice = Math.max(maxSvcPrice, svc.servicePrice);
+              minDur = Math.min(minDur, svc.serviceDuration);
+              maxDur = Math.max(maxDur, svc.serviceDuration);
+            }
+          }
+
+          return {
+            petIndex: i,
+            petName: p.petName || `Pet ${i + 1}`,
+            petType: p.petType,
+            services: result.services,
+            addOns: result.addOns,
+            addOnsTotal: result.addOnsTotal,
+            addOnsDuration: result.addOnsDuration,
+            minPrice: minSvcPrice + result.addOnsTotal,
+            maxPrice: maxSvcPrice + result.addOnsTotal,
+            minDuration: minDur + result.addOnsDuration,
+            maxDuration: maxDur + result.addOnsDuration,
+          };
+        });
+
+        const visitFee = waiveVisitFee ? 0 : VISIT_FEE.price;
+        const subtotalMin = petEstimates.reduce((s, p) => s + p.minPrice, 0);
+        const subtotalMax = petEstimates.reduce((s, p) => s + p.maxPrice, 0);
+        const totalDurationMin = petEstimates.reduce((s, p) => s + p.minDuration, 0);
+        const totalDurationMax = petEstimates.reduce((s, p) => s + p.maxDuration, 0);
+
+        return {
+          isCompareMode: true,
+          isRange: true,
+          pets: petEstimates,
+          visitFee,
+          visitFeeLabel: VISIT_FEE.label,
+          subtotalMin,
+          subtotalMax,
+          totalPriceMin: subtotalMin + visitFee,
+          totalPriceMax: subtotalMax + visitFee,
+          totalDurationMin,
+          totalDurationMax,
+          subtotal: subtotalMin,
+          totalPrice: subtotalMax,
+          totalDuration: totalDurationMax,
+        };
+      }
+
+      // ── Normal single-service mode ─────────────────────────────────────
       const petEstimates = pets.map((p, i) => {
         const mode = p.weightMode || 'exact';
         const coatTypes = p.coatType === 'both' ? ['short', 'long'] : [p.coatType];
@@ -185,7 +260,7 @@ export default function App({ initialEstimate }) {
     } catch {
       return null;
     }
-  }, [pets, waiveVisitFee]);
+  }, [pets, waiveVisitFee, compareServices]);
 
   // Auto-save with debounce
   useEffect(() => {
@@ -193,14 +268,14 @@ export default function App({ initialEstimate }) {
 
     clearTimeout(saveTimerRef.current);
     saveTimerRef.current = setTimeout(() => {
-      upsertEstimate(buildEntry(estimateId, pets, waiveVisitFee, estimate, true));
+      upsertEstimate(buildEntry(estimateId, pets, waiveVisitFee, compareServices, estimate, true));
       setSaveStatus('saved');
       clearTimeout(statusTimerRef.current);
       statusTimerRef.current = setTimeout(() => setSaveStatus('idle'), 1500);
     }, 800);
 
     return () => clearTimeout(saveTimerRef.current);
-  }, [pets, waiveVisitFee, estimateId, estimate]);
+  }, [pets, waiveVisitFee, compareServices, estimateId, estimate]);
 
   // Cleanup status timer on unmount
   useEffect(() => () => clearTimeout(statusTimerRef.current), []);
@@ -208,12 +283,13 @@ export default function App({ initialEstimate }) {
   function clearAndReset() {
     clearTimeout(saveTimerRef.current);
     if (!isEstimateEmpty(pets)) {
-      upsertEstimate(buildEntry(estimateId, pets, waiveVisitFee, estimate, false));
+      upsertEstimate(buildEntry(estimateId, pets, waiveVisitFee, compareServices, estimate, false));
     }
     setEstimateId(crypto.randomUUID());
     setPets([{ ...EMPTY_PET, id: nextId }]);
     setNextId((n) => n + 1);
     setWaiveVisitFee(false);
+    setCompareServices(false);
     setSaveStatus('idle');
   }
 
@@ -222,7 +298,7 @@ export default function App({ initialEstimate }) {
     // Save current work before loading
     clearTimeout(saveTimerRef.current);
     if (!isEstimateEmpty(pets)) {
-      upsertEstimate(buildEntry(estimateId, pets, waiveVisitFee, estimate, true));
+      upsertEstimate(buildEntry(estimateId, pets, waiveVisitFee, compareServices, estimate, true));
     }
     // Reuse the loaded entry's UUID
     setEstimateId(entry.id);
@@ -235,6 +311,7 @@ export default function App({ initialEstimate }) {
     );
     setNextId((n) => n + entry.pets.length);
     setWaiveVisitFee(entry.waiveVisitFee ?? false);
+    setCompareServices(entry.compareServices ?? false);
     // Clean URL if present
     window.history.replaceState({}, '', window.location.pathname);
   }
@@ -318,6 +395,22 @@ export default function App({ initialEstimate }) {
       </header>
 
       <main className="max-w-lg mx-auto px-4 py-4 pb-40">
+        {/* Compare all services toggle */}
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 mb-4 px-4 py-3">
+          <label className="flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={compareServices}
+              onChange={(e) => setCompareServices(e.target.checked)}
+              className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+            />
+            <div>
+              <span className="text-sm font-medium text-gray-800">Compare all services</span>
+              <span className="text-xs text-gray-500 ml-1.5">— Show pricing for every service</span>
+            </div>
+          </label>
+        </div>
+
         {/* Pet cards */}
         {pets.map((pet, i) => (
           <PetCard
@@ -351,7 +444,7 @@ export default function App({ initialEstimate }) {
       </main>
 
       {/* Sticky estimate summary at bottom */}
-      {estimate && <EstimateSummary estimate={estimate} pets={pets} waiveVisitFee={waiveVisitFee} />}
+      {estimate && <EstimateSummary estimate={estimate} pets={pets} waiveVisitFee={waiveVisitFee} compareServices={compareServices} />}
     </div>
   );
 }

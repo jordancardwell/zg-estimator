@@ -344,6 +344,81 @@ function estimateGroom({ petType, serviceKey, coatType, weightLbs, addOnKeys = [
   };
 }
 
+// ─── All-services estimator (compare mode) ──────────────────────────────────
+
+/**
+ * Estimate pricing for ALL services available for a given pet type.
+ * Used by "Compare all services" mode.
+ *
+ * @param {Object} opts
+ * @param {"dog"|"cat"} opts.petType
+ * @param {"short"|"long"|"both"} opts.coatType
+ * @param {"exact"|"range"} [opts.weightMode="exact"]
+ * @param {number} [opts.weightLbs]
+ * @param {number} [opts.weightMin]
+ * @param {number} [opts.weightMax]
+ * @param {string[]} [opts.addOnKeys]
+ *
+ * @returns {{ services: Object[], addOns: Object[], addOnsTotal: number, addOnsDuration: number }}
+ */
+function estimateAllServices({ petType, coatType, weightMode = 'exact', weightLbs, weightMin, weightMax, addOnKeys = [] }) {
+  const serviceList = petType === 'cat' ? CAT_SERVICES : DOG_SERVICES;
+  const coatTypes = coatType === 'both' ? ['short', 'long'] : [coatType];
+  const needsMatrix = (petType === 'dog' && weightMode === 'range') || coatType === 'both';
+
+  const services = serviceList.map((svc) => {
+    if (needsMatrix) {
+      const wMin = petType === 'dog' && weightMode === 'range' ? Number(weightMin) : (petType === 'dog' ? Number(weightLbs) : undefined);
+      const wMax = petType === 'dog' && weightMode === 'range' ? Number(weightMax) : (petType === 'dog' ? Number(weightLbs) : undefined);
+      const matrix = estimateGroomMatrix({
+        petType,
+        serviceKey: svc.key,
+        coatTypes,
+        weightMin: wMin,
+        weightMax: wMax,
+        addOnKeys: [],
+      });
+      return {
+        serviceKey: svc.key,
+        serviceLabel: svc.label,
+        isRange: true,
+        matrix,
+        minServicePrice: Math.min(...matrix.rows.map((r) => r.servicePrice)),
+        maxServicePrice: Math.max(...matrix.rows.map((r) => r.servicePrice)),
+        minDuration: Math.min(...matrix.rows.map((r) => r.serviceDuration)),
+        maxDuration: Math.max(...matrix.rows.map((r) => r.serviceDuration)),
+      };
+    }
+
+    // Exact weight + known coat → single estimate (no add-ons for service row)
+    const est = estimateGroom({
+      petType,
+      serviceKey: svc.key,
+      coatType,
+      weightLbs: petType === 'dog' ? Number(weightLbs) : undefined,
+      addOnKeys: [],
+    });
+    return {
+      serviceKey: svc.key,
+      serviceLabel: svc.label,
+      isRange: false,
+      servicePrice: est.servicePrice,
+      serviceDuration: est.serviceDuration,
+      weightClass: est.weightClass,
+    };
+  });
+
+  // Resolve add-ons once (they're service-independent)
+  const resolvedAddOns = addOnKeys.map((key) => {
+    const ao = findAddOn(key);
+    return { label: ao.label, price: ao.price, duration: ao.duration };
+  });
+  const addOnsTotal = resolvedAddOns.reduce((sum, a) => sum + a.price, 0);
+  const addOnsDuration = resolvedAddOns.reduce((sum, a) => sum + a.duration, 0);
+
+  return { services, addOns: resolvedAddOns, addOnsTotal, addOnsDuration };
+}
+
 // ─── Visit estimator (multiple pets + flat visit fee) ───────────────────────
 /**
  * Estimate the total cost for a mobile grooming visit with one or more pets.
@@ -426,6 +501,7 @@ function listWeightClasses() {
 export {
   estimateGroom,
   estimateGroomMatrix,
+  estimateAllServices,
   estimateVisit,
   getWeightClassesInRange,
   listCatServices,

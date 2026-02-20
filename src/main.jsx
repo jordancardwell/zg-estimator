@@ -10,7 +10,7 @@ const shared = parseShareUrl();
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     {shared && shared.isClient ? (
-      <ClientView pets={shared.pets} waiveVisitFee={shared.waiveVisitFee} />
+      <ClientView pets={shared.pets} waiveVisitFee={shared.waiveVisitFee} compareServices={shared.compareServices} />
     ) : (
       <App initialEstimate={shared} />
     )}
