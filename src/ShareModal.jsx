@@ -408,8 +408,25 @@ function buildCompareEmailHtml(estimate, pets) {
 
 // ─── Plain text builder (Yelp / SMS) ─────────────────────────────────────
 
+function petNoun(pets) {
+  const dogCount = pets.filter((p) => p.petType === 'dog').length;
+  const catCount = pets.filter((p) => p.petType === 'cat').length;
+  const parts = [];
+  if (dogCount > 0) parts.push(dogCount === 1 ? 'pup' : 'pups');
+  if (catCount > 0) parts.push(catCount === 1 ? 'kitty' : 'kitties');
+  return parts.join(' and ');
+}
+
+const BOOKING_URL = 'https://www.zoomingroomin.com/locations/south-carolina/mount-pleasant-daniel-island/';
+
 function buildPlainText(estimate, pets) {
   const lines = [];
+
+  // Greeting
+  lines.push('Thanks for reaching out! Here is an estimate based on the information provided:');
+  lines.push('');
+
+  // Estimate body
   lines.push('Cost Estimate Breakdown');
   lines.push('');
 
@@ -432,7 +449,6 @@ function buildPlainText(estimate, pets) {
     const petState = pets[pet.petIndex];
 
     if (estimate.isCompareMode) {
-      // Compare mode: list each service option
       lines.push(`${pet.displayName}`);
       for (const svc of pet.services) {
         if (svc.isRange) {
@@ -442,7 +458,6 @@ function buildPlainText(estimate, pets) {
         }
       }
     } else if (pet.isRange) {
-      // Normal mode with variable pricing
       lines.push(`${pet.displayName} — ${pet.service}`);
       const multiCoat = petState?.coatType === 'both';
       const weightRange = petState?.petType === 'dog' && (petState?.weightMode || 'exact') === 'range';
@@ -460,11 +475,9 @@ function buildPlainText(estimate, pets) {
         lines.push(`  • $${row.servicePrice}${condStr}`);
       }
     } else {
-      // Normal exact mode
       lines.push(`${pet.displayName} — ${pet.service}: $${pet.servicePrice}`);
     }
 
-    // Add-ons
     if (pet.addOns && pet.addOns.length > 0) {
       lines.push('  Add-ons:');
       for (const a of pet.addOns) {
@@ -494,6 +507,14 @@ function buildPlainText(estimate, pets) {
   } else {
     lines.push(`Est. Total: $${estimate.totalPriceMin}`);
   }
+
+  // Sign-off
+  const noun = petNoun(pets);
+  lines.push('');
+  lines.push(`If you'd like to book please visit this link and click "Make an Appointment" to fill out our quick intake form and we'd be happy to answer any other questions you may have!`);
+  lines.push(BOOKING_URL);
+  lines.push('');
+  lines.push(`Thanks again, we look forward to serving you and your ${noun}!`);
 
   return lines.join('\n');
 }
