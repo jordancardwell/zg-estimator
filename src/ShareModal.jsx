@@ -406,10 +406,103 @@ function buildCompareEmailHtml(estimate, pets) {
   return h.join('');
 }
 
+// ─── Plain text builder (Yelp / SMS) ─────────────────────────────────────
+
+function buildPlainText(estimate, pets) {
+  const lines = [];
+  lines.push('Cost Estimate Breakdown');
+  lines.push('');
+
+  const getPetType = (pet) =>
+    estimate.isCompareMode ? pet.petType : pets[pet.petIndex]?.petType;
+
+  const dogs = estimate.pets.filter((p) => getPetType(p) === 'dog');
+  const cats = estimate.pets.filter((p) => getPetType(p) === 'cat');
+  let dogNum = 0, catNum = 0;
+  const ordered = [...dogs, ...cats].map((pet) => {
+    const isDog = getPetType(pet) === 'dog';
+    const num = isDog ? ++dogNum : ++catNum;
+    const fallback = `${isDog ? 'Dog' : 'Cat'} ${num}`;
+    const displayName =
+      pet.petName && pet.petName !== `Pet ${pet.petIndex + 1}` ? pet.petName : fallback;
+    return { ...pet, isDog, displayName };
+  });
+
+  for (const pet of ordered) {
+    const petState = pets[pet.petIndex];
+
+    if (estimate.isCompareMode) {
+      // Compare mode: list each service option
+      lines.push(`${pet.displayName}`);
+      for (const svc of pet.services) {
+        if (svc.isRange) {
+          lines.push(`  • ${svc.serviceLabel}: $${svc.minServicePrice}–$${svc.maxServicePrice}`);
+        } else {
+          lines.push(`  • ${svc.serviceLabel}: $${svc.servicePrice}`);
+        }
+      }
+    } else if (pet.isRange) {
+      // Normal mode with variable pricing
+      lines.push(`${pet.displayName} — ${pet.service}`);
+      const multiCoat = petState?.coatType === 'both';
+      const weightRange = petState?.petType === 'dog' && (petState?.weightMode || 'exact') === 'range';
+
+      for (const row of pet.matrix.rows) {
+        const conds = [];
+        if (weightRange && row.weightClass) {
+          const wc = WEIGHT_CLASSES.find((w) => w.key === row.weightClass);
+          if (wc) conds.push(`if ${wc.minLbs}–${wc.maxLbs}lbs`);
+        }
+        if (multiCoat) {
+          conds.push(`${row.coatType} coat`);
+        }
+        const condStr = conds.length > 0 ? ` (${conds.join(', ')})` : '';
+        lines.push(`  • $${row.servicePrice}${condStr}`);
+      }
+    } else {
+      // Normal exact mode
+      lines.push(`${pet.displayName} — ${pet.service}: $${pet.servicePrice}`);
+    }
+
+    // Add-ons
+    if (pet.addOns && pet.addOns.length > 0) {
+      lines.push('  Add-ons:');
+      for (const a of pet.addOns) {
+        lines.push(`    • ${a.label}: +$${a.price}`);
+      }
+    }
+    lines.push('');
+  }
+
+  // Fees
+  if (estimate.visitFee > 0) {
+    lines.push('Fees:');
+    lines.push(`  • ${estimate.visitFeeLabel}: +$${estimate.visitFee}`);
+    lines.push('');
+  }
+
+  // Total
+  if (estimate.isRange) {
+    lines.push(`Est. Total: $${Math.round(estimate.totalPriceMin)}–$${Math.round(estimate.totalPriceMax)}`);
+    const factors = [];
+    if (estimate.isCompareMode) factors.push('service');
+    if (pets.some((p) => (p.weightMode || 'exact') === 'range')) factors.push('weight');
+    if (pets.some((p) => p.coatType === 'both')) factors.push('coat type');
+    if (factors.length > 0) {
+      lines.push(`Range depends on ${factors.join(' & ')}`);
+    }
+  } else {
+    lines.push(`Est. Total: $${estimate.totalPriceMin}`);
+  }
+
+  return lines.join('\n');
+}
+
 // ─── Component ────────────────────────────────────────────────────────────
 
 export default function ShareModal({ pets, waiveVisitFee, compareServices, estimate, onClose }) {
-  const [copied, setCopied] = useState(null); // 'groomer' | 'client' | 'email' | null
+  const [copied, setCopied] = useState(null); // 'groomer' | 'client' | 'email' | 'yelp' | null
+  const [yelpChars, setYelpChars] = useState(null);
 
   async function handleShare(isClient) {
     const url = buildShareUrl(pets, waiveVisitFee, isClient, compareServices);
@@ -465,6 +558,23 @@ export default function ShareModal({ pets, waiveVisitFee, compareServices, estim
         window.prompt('Copy this HTML into your email:', html);
         onClose();
       }
+    }
+  }
+
+  async function handleYelpCopy() {
+    const text = buildPlainText(estimate, pets);
+    setYelpChars(text.length);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied('yelp');
+      setTimeout(() => {
+        setCopied(null);
+        setYelpChars(null);
+        onClose();
+      }, 1500);
+    } catch {
+      window.prompt('Copy this text:', text);
+      onClose();
     }
   }
 
@@ -532,6 +642,23 @@ export default function ShareModal({ pets, waiveVisitFee, compareServices, estim
               </div>
               {copied === 'email' && (
                 <span className="text-xs font-medium text-green-600 shrink-0">Copied!</span>
+              )}
+            </button>
+
+            {/* Yelp / plain text copy */}
+            <button
+              onClick={handleYelpCopy}
+              className="w-full flex items-center gap-3 px-4 py-3 rounded-xl border border-gray-200 hover:bg-gray-50 transition-colors text-left"
+            >
+              <span className="text-xl">💬</span>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-gray-900">Copy for Yelp</p>
+                <p className="text-xs text-gray-500">Plain text estimate — 1000 char limit</p>
+              </div>
+              {copied === 'yelp' && (
+                <span className={`text-xs font-medium shrink-0 ${yelpChars > 1000 ? 'text-amber-600' : 'text-green-600'}`}>
+                  Copied! ({yelpChars} chars)
+                </span>
               )}
             </button>
           </div>
