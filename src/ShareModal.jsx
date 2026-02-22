@@ -674,10 +674,10 @@ export default function ShareModal({ pets, waiveVisitFee, compareServices, estim
               <span className="text-xl">💬</span>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium text-gray-900">Copy for Yelp</p>
-                <p className="text-xs text-gray-500">Plain text estimate — 1000 char limit</p>
+                <p className="text-xs text-gray-500">Plain text estimate — 10,000 char limit</p>
               </div>
               {copied === 'yelp' && (
-                <span className={`text-xs font-medium shrink-0 ${yelpChars > 1000 ? 'text-amber-600' : 'text-green-600'}`}>
+                <span className={`text-xs font-medium shrink-0 ${yelpChars > 10000 ? 'text-amber-600' : 'text-green-600'}`}>
                   Copied! ({yelpChars} chars)
                 </span>
               )}
