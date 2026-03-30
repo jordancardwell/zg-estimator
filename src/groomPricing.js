@@ -116,7 +116,7 @@ const DOG_SERVICES = [
 ];
 
 // ─── Visit fee — flat fee, once per house call ──────────────────────────────
-const VISIT_FEE = { label: "Operations", price: 35 };
+const VISIT_FEE = { label: "Mobile Service Charge", price: 35 };
 
 // ─── Add-ons ────────────────────────────────────────────────────────────────
 // petType: null = any pet, "dog" = dog only, "cat" = cat only
@@ -422,7 +422,7 @@ function estimateAllServices({ petType, coatType, weightMode = 'exact', weightLb
 // ─── Visit estimator (multiple pets + flat visit fee) ───────────────────────
 /**
  * Estimate the total cost for a mobile grooming visit with one or more pets.
- * Applies the flat $35 "Operations" fee once for the visit.
+ * Applies the flat $35 "Mobile Service Charge" fee once for the visit.
  *
  * @param {Object[]} pets - array of pet option objects (same shape as estimateGroom args)
  * @param {Object}   [opts]
