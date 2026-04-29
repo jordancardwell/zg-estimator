@@ -515,6 +515,9 @@ function buildPlainText(estimate, pets) {
   lines.push(BOOKING_URL);
   lines.push('');
   lines.push(`Thanks again, we look forward to serving you and your ${noun}!`);
+  lines.push('');
+  lines.push('- Zoomin Groomin Lowcountry');
+  lines.push('843-891-9298');
 
   return lines.join('\n');
 }
