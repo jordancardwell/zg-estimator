@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import DogPriceGuide from './DogPriceGuide.jsx';
 import {
   listCatServices,
   listDogServices,
@@ -115,9 +116,12 @@ export default function PetCard({ pet, index, canRemove, compareServices, onUpda
         {/* Weight (dogs only) */}
         {pet.petType === 'dog' && (
           <div>
-            <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">
-              Weight (lbs)
-            </label>
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <span className="text-xs font-medium text-gray-500 uppercase tracking-wide">
+                Weight (lbs)
+              </span>
+              <DogPriceGuide serviceKey={pet.serviceKey} coatType={pet.coatType} />
+            </div>
             {/* Weight mode toggle */}
             <div className="flex gap-2 mb-2">
               {['exact', 'range'].map((m) => (

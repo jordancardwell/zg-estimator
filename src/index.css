@@ -7,6 +7,10 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
 /* Prevent iOS Safari auto-zoom on focus — must override Tailwind text-sm */
 select,
 input,
